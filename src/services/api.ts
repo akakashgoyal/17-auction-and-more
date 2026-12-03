@@ -1024,7 +1024,7 @@ export function normalizeFaq(raw: any, index: number): FAQItem {
  */
 export function resolveCoverImageUrl(coverImage?: string | null): string {
   if (!coverImage || typeof coverImage !== 'string' || !coverImage.trim()) {
-    return 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?fit=crop&w=1200&h=630&q=80&fm=jpg';
+    return '';
   }
   const trimmed = coverImage.trim();
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:')) {
@@ -1128,6 +1128,7 @@ export function normalizeBlog(raw: any): BlogPost {
     sort_order: typeof raw.sort_order === 'number' ? raw.sort_order : 0,
     seo_title: raw.seo_title || undefined,
     seo_description: raw.seo_description || undefined,
+    seo_keywords: raw.seo_keywords || raw.meta_keywords || raw.keywords || undefined,
     created_at: raw.created_at,
     updated_at: raw.updated_at,
 
@@ -1164,11 +1165,15 @@ export function normalizeTestimonial(raw: any, index: number): Testimonial {
 // Default Website Settings Fallback
 // ----------------------------------------------------------------------
 
+export const DEFAULT_BACKEND_FAVICON =
+  'https://admin.auctionsandmore.in/storage/website/01M36TM28PPRMSB8PHC081NX7G.png';
+
 export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   company_name: COMPANY_INFO.name,
   short_name: 'Auctions & More',
   tagline: COMPANY_INFO.legalTagline,
   logo: '/logo.svg',
+  favicon: DEFAULT_BACKEND_FAVICON,
   phone_numbers: [COMPANY_INFO.contacts.primaryPhone, COMPANY_INFO.contacts.alternatePhone],
   primary_phone: COMPANY_INFO.contacts.primaryPhone,
   alternate_phone: COMPANY_INFO.contacts.alternatePhone,
@@ -1387,12 +1392,17 @@ export async function getWebsiteSettings(): Promise<WebsiteSettings> {
       addressList[0] || DEFAULT_WEBSITE_SETTINGS.primary_address
     );
 
+    const rawFavicon = comp.favicon || d.favicon || web.favicon || DEFAULT_WEBSITE_SETTINGS.favicon;
+    const resolvedFavicon =
+      (rawFavicon ? resolvePropertyImageUrl(rawFavicon) || rawFavicon : DEFAULT_WEBSITE_SETTINGS.favicon) ||
+      DEFAULT_BACKEND_FAVICON;
+
     return {
       company_name: comp.name || d.company_name || d.name || DEFAULT_WEBSITE_SETTINGS.company_name,
       short_name: comp.short_name || d.short_name || DEFAULT_WEBSITE_SETTINGS.short_name,
       tagline: comp.tagline || d.tagline || DEFAULT_WEBSITE_SETTINGS.tagline,
       logo: comp.logo || d.logo || DEFAULT_WEBSITE_SETTINGS.logo,
-      favicon: comp.favicon || d.favicon || DEFAULT_WEBSITE_SETTINGS.favicon,
+      favicon: resolvedFavicon,
       phone_numbers: phoneList,
       primary_phone: phoneList[0] || DEFAULT_WEBSITE_SETTINGS.primary_phone,
       alternate_phone: phoneList[1] || DEFAULT_WEBSITE_SETTINGS.alternate_phone,

@@ -153,13 +153,6 @@ export const FaqPage: React.FC<FaqPageProps> = ({ onNavigate }) => {
     <div className="w-full max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-10 space-y-10 pb-6 sm:pb-8">
       {/* 1. Header Banner with Balanced Two-Column Layout */}
       <div className="bg-[#142533] text-white rounded-3xl p-6 sm:p-10 lg:p-12 relative overflow-hidden border border-white/10 shadow-xl group">
-        {/* Subtle Architectural Texture Background */}
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-20 mix-blend-luminosity pointer-events-none transition-transform duration-700 group-hover:scale-105"
-          style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2000&q=80')`,
-          }}
-        />
         <div className="absolute inset-0 bg-gradient-to-r from-[#0d1b26]/95 via-[#142533]/90 to-[#0d1b26]/95 pointer-events-none" />
         <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-[#D89B30]/15 blur-3xl pointer-events-none" />
 

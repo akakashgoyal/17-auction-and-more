@@ -16,8 +16,9 @@ define('AM_API_BASE', AM_BACKEND_URL . '/api/v1');
 define('AM_SITE_NAME', 'Auctions & More');
 define('AM_OFFICIAL_URL', 'https://auctionsandmore.in');
 define('AM_CACHE_TTL', 300); // 5 minutes
-define('AM_DEFAULT_IMAGE', 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?fit=crop&w=1200&h=630&q=80&fm=jpg');
-define('AM_INDUSTRIAL_IMAGE', 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?fit=crop&w=1200&h=630&q=80&fm=jpg');
+define('AM_DEFAULT_IMAGE', AM_OFFICIAL_URL . '/placeholders/residential.jpg');
+define('AM_INDUSTRIAL_IMAGE', AM_OFFICIAL_URL . '/placeholders/industrial.jpg');
+define('AM_DEFAULT_FAVICON', AM_BACKEND_URL . '/storage/website/01M36TM28PPRMSB8PHC081NX7G.png');
 
 function am_to_slug(string $text): string {
     $lower = strtolower($text);
@@ -52,20 +53,48 @@ function am_infer_mime_type(?string $url): string {
     if (substr($pathOnly, -4) === '.gif') {
         return 'image/gif';
     }
+    if (substr($pathOnly, -4) === '.ico') {
+        return 'image/x-icon';
+    }
+    if (substr($pathOnly, -4) === '.svg') {
+        return 'image/svg+xml';
+    }
     return 'image/jpeg';
+}
+
+function am_build_keywords(array $parts): string {
+    $seen = [];
+    $cleaned = [];
+    foreach ($parts as $part) {
+        if (!is_string($part) || $part === '') {
+            continue;
+        }
+        foreach (explode(',', $part) as $chunk) {
+            $val = trim((string)preg_replace('/\s+/', ' ', $chunk));
+            if ($val === '' || strlen($val) < 2) {
+                continue;
+            }
+            $key = strtolower($val);
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
+                $cleaned[] = $val;
+            }
+        }
+    }
+    return implode(', ', array_slice($cleaned, 0, 18));
 }
 
 function am_get_fallback_image(?string $propertyType): string {
     $map = [
-        'Residential'     => 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?fit=crop&w=1200&h=630&q=80&fm=jpg',
-        'Commercial'      => 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?fit=crop&w=1200&h=630&q=80&fm=jpg',
-        'Industrial'      => 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?fit=crop&w=1200&h=630&q=80&fm=jpg',
-        'Land'            => 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?fit=crop&w=1200&h=630&q=80&fm=jpg',
-        'Hospitality'     => 'https://images.unsplash.com/photo-1566073771259-6a8506099945?fit=crop&w=1200&h=630&q=80&fm=jpg',
-        'Mixed-Use'       => 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?fit=crop&w=1200&h=630&q=80&fm=jpg',
-        'Agricultural'    => 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?fit=crop&w=1200&h=630&q=80&fm=jpg',
-        'Institutional'   => 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?fit=crop&w=1200&h=630&q=80&fm=jpg',
-        'Special Purpose' => 'https://images.unsplash.com/photo-1577495508048-b635879837f1?fit=crop&w=1200&h=630&q=80&fm=jpg',
+        'Residential'     => AM_OFFICIAL_URL . '/placeholders/residential.jpg',
+        'Commercial'      => AM_OFFICIAL_URL . '/placeholders/commercial.jpg',
+        'Industrial'      => AM_OFFICIAL_URL . '/placeholders/industrial.jpg',
+        'Land'            => AM_OFFICIAL_URL . '/placeholders/land.jpg',
+        'Hospitality'     => AM_OFFICIAL_URL . '/placeholders/commercial.jpg',
+        'Mixed-Use'       => AM_OFFICIAL_URL . '/placeholders/residential.jpg',
+        'Agricultural'    => AM_OFFICIAL_URL . '/placeholders/land.jpg',
+        'Institutional'   => AM_OFFICIAL_URL . '/placeholders/commercial.jpg',
+        'Special Purpose' => AM_OFFICIAL_URL . '/placeholders/commercial.jpg',
     ];
     if ($propertyType && isset($map[$propertyType])) {
         return $map[$propertyType];
@@ -226,6 +255,18 @@ function am_http_get_json(string $url, bool $useCache = true): ?array {
         am_cache_set($url, $decoded);
     }
     return $decoded;
+}
+
+function am_get_site_favicon(): string {
+    $json = am_http_get_json(AM_API_BASE . '/website-settings');
+    $data = (isset($json['data']) && is_array($json['data'])) ? $json['data'] : (is_array($json) ? $json : []);
+    $comp = (isset($data['company']) && is_array($data['company'])) ? $data['company'] : [];
+    $web  = (isset($data['website']) && is_array($data['website'])) ? $data['website'] : [];
+    $rawFavicon = $comp['favicon'] ?? $data['favicon'] ?? $web['favicon'] ?? null;
+    if (is_string($rawFavicon) && trim($rawFavicon) !== '') {
+        return am_resolve_media_url($rawFavicon, AM_DEFAULT_FAVICON);
+    }
+    return AM_DEFAULT_FAVICON;
 }
 
 function am_extract_entity_id(?string $slugOrId): string {
@@ -414,7 +455,28 @@ function am_build_property_meta(array $raw, string $baseUrl, string $preferredSl
         ? "{$ogTitle} (Ref: {$refNo}) | {$bankName} Auction | Auctions & More"
         : "{$ogTitle} | {$bankName} Auction | Auctions & More";
 
-    $description = $registeredAddress !== '' ? "{$registeredAddress} | {$propertyUrl}" : $propertyUrl;
+    $reserveRaw = (float)($raw['reserve_price'] ?? $raw['reservePrice'] ?? 0);
+    $priceFormatted = am_format_inr($reserveRaw);
+    $description = $registeredAddress !== ''
+        ? "{$registeredAddress} | Reserve Price: {$priceFormatted} | {$propertyUrl}"
+        : "{$rawTitle} — {$bankName} {$propType} Auction ({$priceFormatted}) | {$propertyUrl}";
+
+    $subType = trim((string)($raw['property_sub_type'] ?? $raw['sub_type'] ?? ''));
+    $auctionCategory = trim((string)($raw['auction_category'] ?? ''));
+    $keywords = am_build_keywords([
+        $rawTitle,
+        "{$propType} auction",
+        $subType,
+        "{$bankName} auction property",
+        $auctionCategory,
+        $city !== '' ? "bank auction property in {$city}" : '',
+        ($locality !== '' && $city !== '') ? "{$locality} {$city} auction" : '',
+        $state !== '' ? "{$state} bank auction" : '',
+        $refNo !== '' ? "Ref {$refNo}" : '',
+        'SARFAESI property auction',
+        'e-auction property India',
+        'Auctions & More',
+    ]);
 
     // Image resolution: Sort images[] by sort_order ascending, fallback to category 1200x630 JPEG
     $fallbackImg = am_get_fallback_image($propType);
@@ -446,6 +508,7 @@ function am_build_property_meta(array $raw, string $baseUrl, string $preferredSl
         'title'                    => $pageTitle,
         'ogTitle'                  => $ogTitle,
         'description'              => $description,
+        'keywords'                 => $keywords,
         'includeSocialDescription' => true,
         'imageUrl'                 => $imageUrl,
         'imageType'                => am_infer_mime_type($imageUrl),
@@ -457,6 +520,7 @@ function am_build_property_meta(array $raw, string $baseUrl, string $preferredSl
             '@type'      => 'RealEstateListing',
             'name'       => $ogTitle,
             'description'=> $description,
+            'keywords'   => $keywords,
             'url'        => $propertyUrl,
             'image'      => $imageUrl,
             'identifier' => $id,
@@ -499,12 +563,30 @@ function am_build_authority_property_meta(array $raw, string $baseUrl, string $p
     $pageUrl = rtrim($baseUrl, '/') . '/authority-properties/' . rawurlencode($slug);
 
     $ogTitle = am_format_title_with_address($rawTitle, $registeredAddress);
-    $description = $registeredAddress !== '' ? "{$registeredAddress} | {$pageUrl}" : $pageUrl;
+    $priceFormatted = am_format_inr($raw['reserve_price'] ?? 0);
+    $description = $registeredAddress !== ''
+        ? "{$authorityName} Auction: {$registeredAddress} | Reserve Price: {$priceFormatted} | {$pageUrl}"
+        : "{$authorityName} Property Listing | Reserve Price: {$priceFormatted} | {$pageUrl}";
+
+    $keywords = am_build_keywords([
+        $rawTitle,
+        $authorityName,
+        (string)($raw['authority']['short_name'] ?? ''),
+        (string)($raw['scheme_name'] ?? ''),
+        (string)($raw['property_type'] ?? ''),
+        !empty($raw['city_name']) ? "{$authorityName} {$raw['city_name']} auction" : '',
+        (string)($raw['state_name'] ?? ''),
+        (string)($raw['property_code'] ?? $raw['reference_no'] ?? ''),
+        'government authority property',
+        'development authority auction',
+        'Auctions & More',
+    ]);
 
     return [
         'title'                    => "{$ogTitle} | {$authorityName} | Auctions & More",
         'ogTitle'                  => $ogTitle,
         'description'              => $description,
+        'keywords'                 => $keywords,
         'includeSocialDescription' => true,
         'imageUrl'                 => $imageUrl,
         'imageType'                => am_infer_mime_type($imageUrl),
@@ -512,11 +594,13 @@ function am_build_authority_property_meta(array $raw, string $baseUrl, string $p
         'type'                     => 'article',
         'siteName'                 => AM_SITE_NAME,
         'jsonLd'                   => [
-            '@context' => 'https://schema.org',
-            '@type'    => 'RealEstateListing',
-            'name'     => $ogTitle,
-            'url'      => $pageUrl,
-            'image'    => $imageUrl,
+            '@context'    => 'https://schema.org',
+            '@type'       => 'RealEstateListing',
+            'name'        => $ogTitle,
+            'description' => $description,
+            'keywords'    => $keywords,
+            'url'         => $pageUrl,
+            'image'       => $imageUrl,
         ],
     ];
 }
@@ -529,10 +613,9 @@ function am_build_auction_asset_meta(array $raw, string $baseUrl, string $param)
         $rawTitle = "{$category} Auction";
     }
 
-    $locationText = implode(', ', array_filter([
-        trim((string)($raw['city'] ?? '')),
-        trim((string)($raw['state'] ?? '')),
-    ])) ?: 'India';
+    $city = trim((string)($raw['city'] ?? ''));
+    $state = trim((string)($raw['state'] ?? ''));
+    $locationText = implode(', ', array_filter([$city, $state])) ?: 'India';
     $registeredAddress = am_sanitize_text((string)($raw['complete_address'] ?? $raw['detail_address'] ?? $raw['plant_address'] ?? ''));
     if ($registeredAddress === '') {
         $registeredAddress = $locationText;
@@ -546,12 +629,30 @@ function am_build_auction_asset_meta(array $raw, string $baseUrl, string $param)
     $pageUrl = rtrim($baseUrl, '/') . '/auction-asset/' . rawurlencode($slug);
 
     $ogTitle = am_format_title_with_address($rawTitle, $registeredAddress);
-    $description = $registeredAddress !== '' ? "{$registeredAddress} | {$pageUrl}" : $pageUrl;
+    $priceFormatted = am_format_inr($raw['reserve_price'] ?? 0);
+    $description = $registeredAddress !== ''
+        ? "{$category} Auction: {$registeredAddress} | Reserve Price: {$priceFormatted} | {$pageUrl}"
+        : "{$category} Auction Asset ({$priceFormatted}) | {$pageUrl}";
+
+    $keywords = am_build_keywords([
+        $rawTitle,
+        "{$category} auction",
+        (string)($raw['sub_type'] ?? ''),
+        (string)($raw['bank_name'] ?? ''),
+        (string)($raw['seller_name'] ?? ''),
+        $city !== '' ? "{$category} auction in {$city}" : '',
+        $state,
+        (string)($raw['reference_no'] ?? ''),
+        'industrial scrap auction',
+        'plant and machinery liquidation',
+        'Auctions & More',
+    ]);
 
     return [
         'title'                    => "{$ogTitle} | {$category} Auction | Auctions & More",
         'ogTitle'                  => $ogTitle,
         'description'              => $description,
+        'keywords'                 => $keywords,
         'includeSocialDescription' => true,
         'imageUrl'                 => $imageUrl,
         'imageType'                => am_infer_mime_type($imageUrl),
@@ -559,11 +660,13 @@ function am_build_auction_asset_meta(array $raw, string $baseUrl, string $param)
         'type'                     => 'product',
         'siteName'                 => AM_SITE_NAME,
         'jsonLd'                   => [
-            '@context' => 'https://schema.org',
-            '@type'    => 'Product',
-            'name'     => $ogTitle,
-            'url'      => $pageUrl,
-            'image'    => $imageUrl,
+            '@context'    => 'https://schema.org',
+            '@type'       => 'Product',
+            'name'        => $ogTitle,
+            'description' => $description,
+            'keywords'    => $keywords,
+            'url'         => $pageUrl,
+            'image'       => $imageUrl,
         ],
     ];
 }
@@ -578,128 +681,250 @@ function am_build_blog_meta(array $raw, string $baseUrl, string $param): array {
     $description = am_sanitize_text((string)($raw['seo_description'] ?? $raw['excerpt'] ?? '')) ?:
         'Read expert advisory insights, SARFAESI procedures, and bank auction intelligence on Auctions & More.';
 
+    $rawKeywords = am_sanitize_text((string)($raw['seo_keywords'] ?? $raw['meta_keywords'] ?? $raw['keywords'] ?? ''));
+    $categoryName = is_array($raw['category'] ?? null)
+        ? (string)($raw['category']['name'] ?? '')
+        : (string)($raw['category'] ?? '');
+    $authorName = (string)($raw['author_name'] ?? $raw['author'] ?? '');
+    $keywords = $rawKeywords !== '' ? $rawKeywords : am_build_keywords([
+        $rawTitle,
+        $categoryName,
+        $authorName,
+        'SARFAESI auction guide',
+        'bank auction advisory India',
+        'IBC NCLT bidding',
+        'Auctions & More',
+    ]);
+
     $rawImg = $raw['cover_image'] ?? (is_string($raw['image'] ?? null) ? $raw['image'] : null);
     $imageUrl = am_resolve_media_url($rawImg, AM_DEFAULT_IMAGE);
     $pageUrl = rtrim($baseUrl, '/') . '/blog/' . rawurlencode($slug);
 
     return [
-        'title'       => $pageTitle,
-        'ogTitle'     => $rawTitle,
-        'description' => $description,
-        'imageUrl'    => $imageUrl,
-        'imageType'   => am_infer_mime_type($imageUrl),
-        'url'         => $pageUrl,
-        'type'        => 'article',
-        'siteName'    => AM_SITE_NAME,
-        'jsonLd'      => [
-            '@context' => 'https://schema.org',
-            '@type'    => 'Article',
-            'headline' => $rawTitle,
-            'url'      => $pageUrl,
-            'image'    => $imageUrl,
+        'title'                    => $pageTitle,
+        'ogTitle'                  => $rawTitle,
+        'description'              => $description,
+        'keywords'                 => $keywords,
+        'includeSocialDescription' => true,
+        'imageUrl'                 => $imageUrl,
+        'imageType'                => am_infer_mime_type($imageUrl),
+        'url'                      => $pageUrl,
+        'type'                     => 'article',
+        'siteName'                 => AM_SITE_NAME,
+        'jsonLd'                   => [
+            '@context'    => 'https://schema.org',
+            '@type'       => 'Article',
+            'headline'    => $rawTitle,
+            'description' => $description,
+            'keywords'    => $keywords,
+            'url'         => $pageUrl,
+            'image'       => $imageUrl,
         ],
     ];
 }
 
-function am_build_static_page_meta(string $routeKey, string $canonicalPath, string $baseUrl): array {
+function am_build_authority_wise_meta(?array $authority, string $canonicalPath, string $baseUrl): array {
+    $cleanBase = rtrim($baseUrl, '/');
+    $pageUrl = "{$cleanBase}{$canonicalPath}";
+    $authName = am_sanitize_text((string)($authority['name'] ?? '')) ?: 'Government Development Authorities';
+    $shortName = am_sanitize_text((string)($authority['short_name'] ?? ''));
+    $locParts = array_filter([
+        trim((string)($authority['city'] ?? '')),
+        trim((string)($authority['state'] ?? '')),
+    ]);
+    $locText = implode(', ', $locParts);
+
+    $title = $shortName !== ''
+        ? "{$authName} ({$shortName}) Auction Properties | Auctions & More"
+        : "{$authName} Auction Properties | Auctions & More";
+    $description = am_sanitize_text((string)($authority['description'] ?? '')) ?:
+        "Browse verified government allotment and auction properties by {$authName}" . ($locText !== '' ? " in {$locText}" : '') . ' on Auctions & More.';
+    $keywords = am_build_keywords([
+        $authName,
+        $shortName,
+        $locText !== '' ? "{$authName} {$locText}" : '',
+        (string)($authority['city'] ?? ''),
+        (string)($authority['state'] ?? ''),
+        'authority auction properties',
+        'development authority plots',
+        'government e-auction India',
+        'Auctions & More',
+    ]);
+    $imageUrl = !empty($authority['logo'])
+        ? am_resolve_media_url($authority['logo'], AM_DEFAULT_IMAGE)
+        : AM_DEFAULT_IMAGE;
+
+    return [
+        'title'                    => $title,
+        'ogTitle'                  => $title,
+        'description'              => $description,
+        'keywords'                 => $keywords,
+        'includeSocialDescription' => true,
+        'imageUrl'                 => $imageUrl,
+        'imageType'                => am_infer_mime_type($imageUrl),
+        'url'                      => $pageUrl,
+        'type'                     => 'website',
+        'siteName'                 => AM_SITE_NAME,
+        'jsonLd'                   => [
+            '@context'    => 'https://schema.org',
+            '@type'       => 'CollectionPage',
+            'name'        => $title,
+            'description' => $description,
+            'keywords'    => $keywords,
+            'url'         => $pageUrl,
+        ],
+    ];
+}
+
+function am_build_static_page_meta(string $routeKey, string $canonicalPath, string $baseUrl, array $queryParams = []): array {
     $cleanBase = rtrim($baseUrl, '/');
     $pageUrl = $canonicalPath === '/' ? "{$cleanBase}/" : "{$cleanBase}{$canonicalPath}";
 
     $pages = [
         'home' => [
-            'title' => "Auctions & More — India's Premier Distressed Asset Platform",
-            'desc'  => "India's premier distressed asset and bank auction platform at auctionsandmore.in. Explore SARFAESI, IBC and DRT properties with live bidding updates, deadline alerts, and tailored investor matching.",
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => "Auctions & More — India's Premier Distressed Asset Platform",
+            'desc'     => "India's premier distressed asset and bank auction platform at auctionsandmore.in. Explore SARFAESI, IBC and DRT properties with live bidding updates, deadline alerts, and tailored investor matching.",
+            'keywords' => 'bank auction properties India, SARFAESI auction properties, IBC NCLT liquidation assets, DRT e-auction, distressed real estate India, residential bank auction, commercial auction properties, industrial land auction, Auctions and More',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'about' => [
-            'title' => 'About Auctions & More — Mandate Advisory & Distressed Asset Specialists',
-            'desc'  => 'Learn about Auctions & More Pvt Ltd, our institutional mandate expertise, legal due diligence, and distressed asset advisory across India.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'About Auctions & More — Mandate Advisory & Distressed Asset Specialists',
+            'desc'     => 'Learn about Auctions & More Pvt Ltd, our institutional mandate expertise, legal due diligence, and distressed asset advisory across India.',
+            'keywords' => 'About Auctions and More, Eagle Capital Services, distressed asset advisory India, SARFAESI due diligence team, bank mandate specialists, NCLT investment consultants',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'property' => [
-            'title' => 'Verified Bank Auction Properties Across India | Auctions & More',
-            'desc'  => 'Browse verified SARFAESI, IBC, and DRT bank auction properties across residential, commercial, and industrial categories.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'Verified Bank Auction Properties Across India | Auctions & More',
+            'desc'     => 'Browse verified SARFAESI, IBC, and DRT bank auction properties across residential, commercial, and industrial categories.',
+            'keywords' => 'bank auction properties list, verified SARFAESI properties, residential bank auction flats, commercial auction shops, industrial bank auction land, DRT e-auction properties',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'authority-properties' => [
-            'title' => 'Government & Development Authority Properties | Auctions & More',
-            'desc'  => 'Explore DDA, YEIDA, HUDA, UPSIDA and statutory development authority auction properties.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'Government & Development Authority Properties | Auctions & More',
+            'desc'     => 'Explore DDA, YEIDA, HUDA, UPSIDA and statutory development authority auction properties.',
+            'keywords' => 'government authority properties, DDA auction plots, YEIDA e-auction, HUDA HSVP plots, UPSIDA industrial plots, development authority auction India',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'authority-wise-properties' => [
-            'title' => 'Authority-Wise Property Directory | Auctions & More',
-            'desc'  => 'Filter and browse verified government authority properties organized by statutory development authority.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'Authority-Wise Property Directory | Auctions & More',
+            'desc'     => 'Filter and browse verified government authority properties organized by statutory development authority.',
+            'keywords' => 'authority wise properties, statutory development authorities India, DDA YEIDA UPSIDA HSVP directory, government allotment auction',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'scrap-auctions' => [
-            'title' => 'Industrial Scrap Auctions & Material Lots | Auctions & More',
-            'desc'  => 'Verified ferrous, non-ferrous, e-waste, and industrial scrap auction lots across India.',
-            'img'   => AM_INDUSTRIAL_IMAGE,
+            'title'    => 'Industrial Scrap Auctions & Material Lots | Auctions & More',
+            'desc'     => 'Verified ferrous, non-ferrous, e-waste, and industrial scrap auction lots across India.',
+            'keywords' => 'industrial scrap auction India, ferrous non-ferrous scrap tender, e-waste auction lots, metal scrap disposal auction, bank scrap sale',
+            'img'      => AM_INDUSTRIAL_IMAGE,
         ],
         'plant-machinery-auctions' => [
-            'title' => 'Plant & Machinery Auctions | Auctions & More',
-            'desc'  => 'Verified industrial plant, manufacturing machinery, and equipment liquidation auctions.',
-            'img'   => AM_INDUSTRIAL_IMAGE,
+            'title'    => 'Plant & Machinery Auctions | Auctions & More',
+            'desc'     => 'Verified industrial plant, manufacturing machinery, and equipment liquidation auctions.',
+            'keywords' => 'plant and machinery auction India, industrial equipment liquidation, IBC machinery auction, bank factory machinery sale, CNC boiler generator auction',
+            'img'      => AM_INDUSTRIAL_IMAGE,
         ],
         'auction-management' => [
-            'title' => 'Industrial Auction Asset Management Desk | Auctions & More',
-            'desc'  => 'Manage institutional scrap and plant & machinery auction assets on Auctions & More.',
-            'img'   => AM_INDUSTRIAL_IMAGE,
+            'title'    => 'Industrial Auction Asset Management Desk | Auctions & More',
+            'desc'     => 'Manage institutional scrap and plant & machinery auction assets on Auctions & More.',
+            'keywords' => 'auction asset management desk, industrial auction catalog, scrap and machinery asset directory, institutional auction management',
+            'img'      => AM_INDUSTRIAL_IMAGE,
         ],
         'blogs' => [
-            'title' => 'Bank Auction Insights, SARFAESI Guides & Advisory | Auctions & More',
-            'desc'  => 'Read legal guides, SARFAESI Act insights, bidding strategies, and auction market updates.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'Bank Auction Insights, SARFAESI Guides & Advisory | Auctions & More',
+            'desc'     => 'Read legal guides, SARFAESI Act insights, bidding strategies, and auction market updates.',
+            'keywords' => 'SARFAESI Act guide, bank auction legal insights, EMD deposit rules, NCLT IBC liquidation articles, distressed property investment blog',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'faq' => [
-            'title' => 'Frequently Asked Questions — Bank Auction Guide | Auctions & More',
-            'desc'  => 'Answers to common questions about EMD deposits, e-auction bidding, possession, and title clearance.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'Frequently Asked Questions — Bank Auction Guide | Auctions & More',
+            'desc'     => 'Answers to common questions about EMD deposits, e-auction bidding, possession, and title clearance.',
+            'keywords' => 'bank auction FAQ, SARFAESI bidding process, EMD refund rules, physical vs symbolic possession, DRT auction questions',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'contact' => [
-            'title' => 'Contact Auctions & More — Investor Advisory & Helpdesk',
-            'desc'  => 'Reach out to our auction advisory desk for site inspections, EMD support, and mandate inquiries.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'Contact Auctions & More — Investor Advisory & Helpdesk',
+            'desc'     => 'Reach out to our auction advisory desk for site inspections, EMD support, and mandate inquiries.',
+            'keywords' => 'contact Auctions and More, bank auction helpdesk New Delhi, site inspection request, EMD bidding assistance, distressed asset consultation',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'privacy' => [
-            'title' => 'Privacy Policy | Auctions & More',
-            'desc'  => 'Privacy Policy and data protection practices at Auctions & More.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'Privacy Policy | Auctions & More',
+            'desc'     => 'Privacy Policy and data protection practices at Auctions & More.',
+            'keywords' => 'Auctions and More privacy policy, investor data security, confidentiality terms',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'terms' => [
-            'title' => 'Terms & Conditions | Auctions & More',
-            'desc'  => 'Terms and Conditions governing platform access and auction advisory services.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'Terms & Conditions | Auctions & More',
+            'desc'     => 'Terms and Conditions governing platform access and auction advisory services.',
+            'keywords' => 'Auctions and More terms and conditions, SARFAESI auction disclaimer, e-auction advisory terms',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
         'not-found' => [
-            'title' => 'Page Not Found | Auctions & More',
-            'desc'  => 'The requested page could not be found on Auctions & More.',
-            'img'   => AM_DEFAULT_IMAGE,
+            'title'    => 'Page Not Found | Auctions & More',
+            'desc'     => 'The requested page could not be found on Auctions & More.',
+            'keywords' => 'Auctions and More, bank auction properties India',
+            'img'      => AM_DEFAULT_IMAGE,
         ],
     ];
 
     $cfg = $pages[$routeKey] ?? $pages['home'];
+    $title = $cfg['title'];
+    $desc  = $cfg['desc'];
+    $keywords = $cfg['keywords'];
+
+    if ($routeKey === 'property' && !empty($queryParams)) {
+        $propTypeFilter = am_sanitize_text((string)($queryParams['property_type'] ?? $queryParams['category'] ?? ''));
+        $cityFilter     = am_sanitize_text((string)($queryParams['city'] ?? ''));
+        $stateFilter    = am_sanitize_text((string)($queryParams['state'] ?? ''));
+        $searchFilter   = am_sanitize_text((string)($queryParams['search'] ?? $queryParams['q'] ?? ''));
+        $catFilter      = am_sanitize_text((string)($queryParams['auction_category'] ?? ''));
+        $focusParts = array_values(array_filter([
+            $searchFilter !== '' ? "\"{$searchFilter}\"" : '',
+            $propTypeFilter,
+            $catFilter,
+            $cityFilter,
+            $stateFilter,
+        ]));
+        if (!empty($focusParts)) {
+            $title = implode(' • ', $focusParts) . ' — Bank Auction Properties | Auctions & More';
+            $desc = 'Explore verified ' . implode(', ', $focusParts) . ' bank auction properties across SARFAESI, IBC, and DRT mandates on Auctions & More.';
+            $keywords = am_build_keywords(array_merge(
+                $focusParts,
+                [$propTypeFilter !== '' && $cityFilter !== '' ? "{$propTypeFilter} bank auction in {$cityFilter}" : '', $keywords]
+            ));
+        }
+    }
 
     return [
-        'title'       => $cfg['title'],
-        'ogTitle'     => $cfg['title'],
-        'description' => $cfg['desc'],
-        'imageUrl'    => $cfg['img'],
-        'imageType'   => am_infer_mime_type($cfg['img']),
-        'url'         => $pageUrl,
-        'type'        => 'website',
-        'siteName'    => AM_SITE_NAME,
-        'jsonLd'      => [
-            '@context' => 'https://schema.org',
-            '@type'    => ($routeKey === 'home' ? 'WebSite' : 'WebPage'),
-            'name'     => $cfg['title'],
-            'url'      => $pageUrl,
+        'title'                    => $title,
+        'ogTitle'                  => $title,
+        'description'              => $desc,
+        'keywords'                 => $keywords,
+        'includeSocialDescription' => true,
+        'imageUrl'                 => $cfg['img'],
+        'imageType'                => am_infer_mime_type($cfg['img']),
+        'url'                      => $pageUrl,
+        'type'                     => 'website',
+        'siteName'                 => AM_SITE_NAME,
+        'jsonLd'                   => [
+            '@context'    => 'https://schema.org',
+            '@type'       => ($routeKey === 'home' ? 'WebSite' : 'WebPage'),
+            'name'        => $title,
+            'description' => $desc,
+            'keywords'    => $keywords,
+            'url'         => $pageUrl,
         ],
     ];
 }
 
 function am_resolve_metadata(string $rawPath, string $baseUrl): array {
-    $pathOnly = explode('?', $rawPath, 2)[0];
+    $parts = explode('?', $rawPath, 2);
+    $pathOnly = $parts[0];
+    $queryParams = [];
+    if (isset($parts[1])) {
+        $queryPart = explode('#', $parts[1], 2)[0];
+        parse_str($queryPart, $queryParams);
+    }
     $noHash = explode('#', $pathOnly, 2)[0];
     $decoded = rawurldecode($noHash);
     $cleanPath = strlen($decoded) > 1 ? rtrim($decoded, '/') : ($decoded ?: '/');
@@ -748,10 +973,25 @@ function am_resolve_metadata(string $rawPath, string $baseUrl): array {
 
     if (isset($staticRouteMap[$lowerPath])) {
         $routeKey = $staticRouteMap[$lowerPath];
-        return am_build_static_page_meta($routeKey, $cleanPath, $baseUrl);
+        return am_build_static_page_meta($routeKey, $cleanPath, $baseUrl, $queryParams);
     }
 
     if (strpos($lowerPath, '/authority-properties/authority/') === 0) {
+        $authId = trim(substr($cleanPath, 32), '/');
+        if ($authId !== '') {
+            $json = am_http_get_json(AM_API_BASE . '/authority-properties/authority/' . rawurlencode($authId));
+            $authData = null;
+            if (is_array($json)) {
+                if (!empty($json['authority']) && is_array($json['authority'])) {
+                    $authData = $json['authority'];
+                } elseif (!empty($json['data']['authority']) && is_array($json['data']['authority'])) {
+                    $authData = $json['data']['authority'];
+                }
+            }
+            if (is_array($authData)) {
+                return am_build_authority_wise_meta($authData, $cleanPath, $baseUrl);
+            }
+        }
         return am_build_static_page_meta('authority-wise-properties', $cleanPath, $baseUrl);
     }
 
@@ -822,7 +1062,7 @@ function am_resolve_metadata(string $rawPath, string $baseUrl): array {
     return am_build_static_page_meta('home', '/', $baseUrl);
 }
 
-function am_render_head_tags(array $meta): string {
+function am_render_head_tags(array $meta, string $faviconUrl = AM_DEFAULT_FAVICON): string {
     $title     = am_escape_html((string)$meta['title']);
     $ogTitle   = am_escape_html((string)$meta['ogTitle']);
     $url       = am_escape_html((string)$meta['url']);
@@ -830,16 +1070,24 @@ function am_render_head_tags(array $meta): string {
     $imageType = am_escape_html((string)$meta['imageType']);
     $type      = am_escape_html((string)$meta['type']);
     $siteName  = am_escape_html((string)$meta['siteName']);
-    $includeDesc = !empty($meta['includeSocialDescription']) && !empty($meta['description']);
-    $descEsc   = $includeDesc ? am_escape_html((string)$meta['description']) : '';
-    $metaDescTag    = $includeDesc ? "    <meta name=\"description\" content=\"{$descEsc}\" />\n" : '';
-    $ogDescTag      = $includeDesc ? "    <meta property=\"og:description\" content=\"{$descEsc}\" />\n" : '';
-    $twitterDescTag = $includeDesc ? "    <meta name=\"twitter:description\" content=\"{$descEsc}\" />\n" : '';
+    $faviconEsc  = am_escape_html($faviconUrl);
+    $faviconMime = am_escape_html(am_infer_mime_type($faviconUrl) === 'image/jpeg' ? 'image/png' : am_infer_mime_type($faviconUrl));
+    $descStr     = trim((string)($meta['description'] ?? ''));
+    $descEsc     = $descStr !== '' ? am_escape_html($descStr) : '';
+    $keywordsStr = trim((string)($meta['keywords'] ?? ''));
+    $keywordsEsc = $keywordsStr !== '' ? am_escape_html($keywordsStr) : '';
+    $metaDescTag     = $descEsc !== '' ? "    <meta name=\"description\" content=\"{$descEsc}\" />\n" : '';
+    $metaKeywordsTag = $keywordsEsc !== '' ? "    <meta name=\"keywords\" content=\"{$keywordsEsc}\" />\n" : '';
+    $ogDescTag       = $descEsc !== '' ? "    <meta property=\"og:description\" content=\"{$descEsc}\" />\n" : '';
+    $twitterDescTag  = $descEsc !== '' ? "    <meta name=\"twitter:description\" content=\"{$descEsc}\" />\n" : '';
     $jsonLd    = json_encode($meta['jsonLd'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
 
     return <<<HTML
+    <link rel="icon" type="{$faviconMime}" href="{$faviconEsc}" />
+    <link rel="shortcut icon" type="{$faviconMime}" href="{$faviconEsc}" />
+    <link rel="apple-touch-icon" href="{$faviconEsc}" />
     <title>{$title}</title>
-{$metaDescTag}    <link rel="canonical" href="{$url}" />
+{$metaDescTag}{$metaKeywordsTag}    <link rel="canonical" href="{$url}" />
 
     <!-- Open Graph / LinkedIn / Facebook / WhatsApp -->
     <meta property="og:type" content="{$type}" />
@@ -868,8 +1116,10 @@ HTML;
 
 function am_inject_head_tags(string $html, string $headTags): string {
     $cleaned = preg_replace([
+        '#<link\s+rel=["\'](?:shortcut\s+icon|icon|apple-touch-icon)["\'][^>]*>#is',
         '#<title>.*?</title>#is',
         '#<meta\s+name=["\']description["\'][^>]*>#is',
+        '#<meta\s+name=["\']keywords["\'][^>]*>#is',
         '#<link\s+rel=["\']canonical["\'][^>]*>#is',
         '#<meta\s+property=["\']og:[^"\']+["\'][^>]*>#is',
         '#<meta\s+name=["\']twitter:[^"\']+["\'][^>]*>#is',
@@ -914,8 +1164,9 @@ try {
     }
 
     $requestUri = (string)($_SERVER['REQUEST_URI'] ?? '/');
+    $faviconUrl = am_get_site_favicon();
     $meta = am_resolve_metadata($requestUri, $baseUrl);
-    $headTags = am_render_head_tags($meta);
+    $headTags = am_render_head_tags($meta, $faviconUrl);
     echo am_inject_head_tags($rawHtml, $headTags);
 } catch (\Throwable $e) {
     echo $rawHtml;

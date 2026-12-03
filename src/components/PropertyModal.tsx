@@ -112,6 +112,12 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
                     : '') || getPropertyFallbackImage(property.propertyType)
                 }
                 alt={property.title}
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  const fb = getPropertyFallbackImage(property.propertyType);
+                  if (target.src !== fb) target.src = fb;
+                }}
                 className="w-full h-full object-cover"
               />
               <PropertyWatermark variant="corner" position="top-right" size="md" />

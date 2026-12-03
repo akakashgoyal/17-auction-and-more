@@ -43,6 +43,7 @@ import { BankLogosSection } from '../BankLogosSection';
 import { NoticeModal } from '../NoticeModal';
 import { BlogPost } from '../../data/blogData';
 import { PropertyWatermark } from '../PropertyWatermark';
+import { getPropertyFallbackImage } from '../../data/fallbackImages';
 
 interface HomePageProps {
   properties: Property[];
@@ -383,20 +384,21 @@ export const HomePage: React.FC<HomePageProps> = ({
                       onClick={() => (heroProperty ? onSelectProperty(heroProperty) : onNavigate('property'))}
                       className="relative aspect-4/3 w-full overflow-hidden bg-[#142533] group cursor-pointer"
                     >
-                      {heroProperty?.images?.[0] ? (
-                        <img
-                          src={heroProperty.images[0]}
-                          alt={heroProperty.title || 'Prime Live Bank Auction Property'}
-                          fetchPriority="high"
-                          decoding="async"
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-[#142533] via-[#1C3347] to-[#0D1A24] flex items-center justify-center">
-                          <Landmark className="w-12 h-12 text-[#D89B30]/60" />
-                        </div>
-                      )}
+                      <img
+                        src={
+                          heroProperty?.images?.[0] ||
+                          getPropertyFallbackImage(heroProperty?.propertyType)
+                        }
+                        alt={heroProperty?.title || 'Prime Live Bank Auction Property'}
+                        fetchPriority="high"
+                        decoding="async"
+                        onError={(e) => {
+                          const fb = getPropertyFallbackImage(heroProperty?.propertyType);
+                          if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
+                        }}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        referrerPolicy="no-referrer"
+                      />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
                       {/* Brand Logo Watermark - Non-overlapping subtle corner badge */}
@@ -488,19 +490,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                               onClick={() => onSelectProperty(p)}
                               className="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 shadow-2xs transition-colors cursor-pointer text-center group"
                             >
-                              {p.images?.[0] ? (
-                                <img
-                                  src={p.images[0]}
-                                  alt={p.title}
-                                  decoding="async"
-                                  className="w-full h-12 sm:h-14 rounded-lg object-cover mb-1.5 group-hover:scale-105 transition-transform"
-                                  referrerPolicy="no-referrer"
-                                />
-                              ) : (
-                                <div className="w-full h-12 sm:h-14 rounded-lg bg-[#142533] flex items-center justify-center mb-1.5">
-                                  <Building className="w-4 h-4 text-[#D89B30]" />
-                                </div>
-                              )}
+                              <img
+                                src={p.images?.[0] || getPropertyFallbackImage(p.propertyType)}
+                                alt={p.title}
+                                decoding="async"
+                                onError={(e) => {
+                                  const fb = getPropertyFallbackImage(p.propertyType);
+                                  if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
+                                }}
+                                className="w-full h-12 sm:h-14 rounded-lg object-cover mb-1.5 group-hover:scale-105 transition-transform"
+                                referrerPolicy="no-referrer"
+                              />
                               <span className="text-[10px] font-bold text-[#142533] block truncate group-hover:text-[#9A6007]">
                                 {p.title}
                               </span>

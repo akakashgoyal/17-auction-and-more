@@ -23,6 +23,7 @@ export interface BlogPost {
   sort_order?: number;
   seo_title?: string;
   seo_description?: string;
+  seo_keywords?: string;
   created_at?: string;
   updated_at?: string;
 

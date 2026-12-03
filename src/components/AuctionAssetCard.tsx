@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { AuctionAsset } from '../types';
 import { formatINR } from '../utils/storage';
 import { PropertyWatermark } from './PropertyWatermark';
+import { getPropertyFallbackImage } from '../data/fallbackImages';
 import { useApi } from '../context/ApiContext';
 import { resolveMatchedBankByFields } from '../utils/bankUtils';
 import {
@@ -94,34 +95,25 @@ export const AuctionAssetCard: React.FC<AuctionAssetCardProps> = ({
         onClick={() => onViewDetails(asset)}
         className="relative aspect-[16/10] bg-[#142533] overflow-hidden cursor-pointer flex items-center justify-center"
       >
-        {hasValidImage ? (
-          <>
-            <img
-              src={asset.asset_image!}
-              alt={asset.title}
-              referrerPolicy="no-referrer"
-              onError={() => setImageError(true)}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              loading="lazy"
-              decoding="async"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-            <PropertyWatermark variant="corner" position="top-right" size="sm" />
-          </>
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-[#142533] via-[#1C3347] to-[#0D1A24] flex flex-col items-center justify-center p-6 text-center select-none">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-[#D89B30] mb-2.5">
-              {isScrap ? <Recycle className="w-6 h-6" /> : <Cog className="w-6 h-6" />}
-            </div>
-            {asset.category && (
-              <span className="text-xs font-semibold text-slate-200 line-clamp-1">
-                {asset.category}
-              </span>
-            )}
-            {asset.sub_type && (
-              <span className="text-[11px] text-slate-400 mt-0.5">{asset.sub_type}</span>
-            )}
-          </div>
+        <img
+          src={
+            hasValidImage
+              ? asset.asset_image!
+              : getPropertyFallbackImage(asset.category || 'Industrial')
+          }
+          alt={asset.title}
+          referrerPolicy="no-referrer"
+          onError={() => setImageError(true)}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          loading="lazy"
+          decoding="async"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+        <PropertyWatermark variant="corner" position="top-right" size="sm" />
+        {!hasValidImage && (
+          <span className="absolute bottom-3 right-3 z-10 px-2 py-0.5 rounded bg-black/55 backdrop-blur-xs text-[9px] font-mono font-semibold text-amber-200 border border-white/15 pointer-events-none">
+            Representative Photo
+          </span>
         )}
 
         {/* Top Badges Row */}
@@ -169,9 +161,9 @@ export const AuctionAssetCard: React.FC<AuctionAssetCardProps> = ({
           </div>
 
           {(asset.bank_name || bankLogoUrl) && (
-            <div className="flex items-center gap-1.5 text-[11px] text-white/95 bg-black/60 px-2 py-0.5 rounded backdrop-blur-xs truncate max-w-[50%]">
+            <div className="flex items-center gap-2 text-xs text-white/95 bg-black/65 px-2.5 py-1 rounded-md backdrop-blur-xs truncate max-w-[55%]">
               {bankLogoUrl ? (
-                <span className="h-4 w-6 px-0.5 py-0.5 rounded bg-white flex items-center justify-center shrink-0 overflow-hidden">
+                <span className="h-6 sm:h-7 w-10 sm:w-12 px-1 py-0.5 rounded bg-white flex items-center justify-center shrink-0 overflow-hidden">
                   <img
                     src={bankLogoUrl}
                     alt={`${asset.bank_name || 'Bank'} logo`}
@@ -182,7 +174,7 @@ export const AuctionAssetCard: React.FC<AuctionAssetCardProps> = ({
                   />
                 </span>
               ) : (
-                <Building2 className="w-3 h-3 text-[#D89B30] shrink-0" />
+                <Building2 className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
               )}
               {asset.bank_name && <span className="truncate font-medium">{asset.bank_name}</span>}
             </div>

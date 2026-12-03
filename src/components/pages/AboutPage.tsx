@@ -4,6 +4,7 @@ import { Property } from '../../types';
 import { useApi } from '../../context/ApiContext';
 import { TeamMembersSlider } from '../TeamMembersSlider';
 import { formatINR } from '../../utils/storage';
+import { getPropertyFallbackImage } from '../../data/fallbackImages';
 import {
   ShieldCheck,
   Award,
@@ -204,13 +205,6 @@ export const AboutPage: React.FC<AboutPageProps> = ({
     <div className="w-full flex flex-col space-y-0">
       {/* 1. HERO SECTION - High-Impact Architectural Split Bento */}
       <section className="relative w-full bg-gradient-to-b from-slate-50/70 via-white to-white text-[#142533] overflow-hidden pt-6 pb-8 sm:pt-8 sm:pb-10 lg:pt-8 lg:pb-12 border-b border-slate-200">
-        {/* Subtle architectural backdrop */}
-        <div
-          className="absolute inset-0 opacity-[0.025] bg-cover bg-center mix-blend-multiply pointer-events-none"
-          style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=2000&q=80')`,
-          }}
-        />
         <div className="absolute -top-32 right-1/4 w-96 h-96 rounded-full bg-slate-200/40 blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 left-10 w-96 h-96 rounded-full bg-[#D89B30]/5 blur-3xl pointer-events-none" />
 
@@ -302,11 +296,16 @@ export const AboutPage: React.FC<AboutPageProps> = ({
                     src={
                       topFeaturedProperty?.images?.[0] ||
                       topFeaturedProperty?.rawImages?.[0]?.image_url ||
-                      'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80'
+                      getPropertyFallbackImage(topFeaturedProperty?.propertyType)
                     }
                     alt={topFeaturedProperty?.title || 'Featured Bank Mandate'}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                     referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      const fb = getPropertyFallbackImage(topFeaturedProperty?.propertyType);
+                      if (target.src !== fb) target.src = fb;
+                    }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
 

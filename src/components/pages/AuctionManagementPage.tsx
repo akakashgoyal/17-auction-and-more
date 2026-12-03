@@ -24,6 +24,7 @@ import {
   INDIAN_BANKS_COMMON,
 } from '../../data/auctionAssetCategories';
 import { formatINR } from '../../utils/storage';
+import { getPropertyFallbackImage } from '../../data/fallbackImages';
 import { PageRoute } from '../Navbar';
 import { useApi } from '../../context/ApiContext';
 import {
@@ -576,21 +577,17 @@ export const AuctionManagementPage: React.FC<AuctionManagementPageProps> = ({
                       <td className="py-3 px-4 max-w-[260px]">
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200">
-                            {item.asset_image ? (
-                              <img
-                                src={item.asset_image}
-                                alt={item.title}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-slate-400">
-                                {item.category === 'Scrap' ? (
-                                  <Recycle className="w-5 h-5 text-[#D89B30]" />
-                                ) : (
-                                  <Cog className="w-5 h-5 text-blue-500" />
-                                )}
-                              </div>
-                            )}
+                            <img
+                              src={item.asset_image || getPropertyFallbackImage(item.category || 'Industrial')}
+                              alt={item.title}
+                              referrerPolicy="no-referrer"
+                              onError={(e) => {
+                                const target = e.currentTarget;
+                                const fb = getPropertyFallbackImage(item.category || 'Industrial');
+                                if (target.src !== fb) target.src = fb;
+                              }}
+                              className="w-full h-full object-cover"
+                            />
                           </div>
                           <div className="min-w-0">
                             <span className="font-mono text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">

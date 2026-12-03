@@ -15,6 +15,11 @@ import { AuthorityPropertyCard } from '../AuthorityPropertyCard';
 import { PageRoute } from '../Navbar';
 import { useApi } from '../../context/ApiContext';
 import {
+  generateAuthorityWiseMetadata,
+  updateClientPageMetadata,
+} from '../../utils/propertyMetadata';
+import { OFFICIAL_SITE_URL } from '../../utils/routes';
+import {
   Search,
   SlidersHorizontal,
   X,
@@ -220,6 +225,16 @@ export const AuthorityWisePropertiesPage: React.FC<AuthorityWisePropertiesPagePr
   useEffect(() => {
     fetchAuthorityData();
   }, [fetchAuthorityData]);
+
+  useEffect(() => {
+    const baseUrl =
+      typeof window !== 'undefined' && window.location && window.location.origin
+        ? window.location.origin
+        : OFFICIAL_SITE_URL;
+    updateClientPageMetadata(
+      generateAuthorityWiseMetadata(authority, baseUrl, resolvedAuthorityId)
+    );
+  }, [authority, resolvedAuthorityId]);
 
   const handleResetFilters = () => {
     setSearchInput('');

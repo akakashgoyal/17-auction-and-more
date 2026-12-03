@@ -227,9 +227,9 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
 
           {/* Official Bank Name & Logo (Strictly in card details, NOT on image) */}
           {(bankName || bankLogoUrl) && (
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full shadow-2xs">
+            <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full shadow-2xs">
               {bankLogoUrl ? (
-                <span className="h-5 sm:h-6 w-8 sm:w-9 px-1 py-0.5 rounded bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden">
+                <span className="h-7 sm:h-8 w-12 sm:w-14 px-1.5 py-1 rounded-md bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
                   <img
                     src={bankLogoUrl}
                     alt={`${bankName || 'Bank'} logo`}
@@ -240,7 +240,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
                   />
                 </span>
               ) : (
-                <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                <Landmark className="w-4 h-4 text-[#D89B30] shrink-0" />
               )}
               {bankName && (
                 <span className="truncate">

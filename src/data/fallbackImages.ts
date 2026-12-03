@@ -1,39 +1,81 @@
 /**
- * Curated Fallback Real Estate & Property Images
- * High-resolution, professional architectural photography for bank auction properties
- * when no photographs have been uploaded or when an image fails to load.
+ * Curated Property-Related Placeholder Images
+ * Local high-resolution real estate property exterior photographs used ONLY when a
+ * property, authority property, or auction asset has no uploaded photographs.
  */
 
-export const DEFAULT_PROPERTY_FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?fit=crop&w=1200&h=630&q=80&fm=jpg';
+export const DEFAULT_PROPERTY_FALLBACK_IMAGE = '/placeholders/residential.jpg';
 
 export const PROPERTY_TYPE_FALLBACK_IMAGES: Record<string, string> = {
-  Residential:
-    'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?fit=crop&w=1200&h=630&q=80&fm=jpg',
-  Commercial:
-    'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?fit=crop&w=1200&h=630&q=80&fm=jpg',
-  Industrial:
-    'https://images.unsplash.com/photo-1581092160607-ee22621dd758?fit=crop&w=1200&h=630&q=80&fm=jpg',
-  Land:
-    'https://images.unsplash.com/photo-1500382017468-9049fed747ef?fit=crop&w=1200&h=630&q=80&fm=jpg',
-  Hospitality:
-    'https://images.unsplash.com/photo-1566073771259-6a8506099945?fit=crop&w=1200&h=630&q=80&fm=jpg',
-  'Mixed-Use':
-    'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?fit=crop&w=1200&h=630&q=80&fm=jpg',
-  Agricultural:
-    'https://images.unsplash.com/photo-1500382017468-9049fed747ef?fit=crop&w=1200&h=630&q=80&fm=jpg',
-  Institutional:
-    'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?fit=crop&w=1200&h=630&q=80&fm=jpg',
-  'Special Purpose':
-    'https://images.unsplash.com/photo-1577495508048-b635879837f1?fit=crop&w=1200&h=630&q=80&fm=jpg',
+  Residential: '/placeholders/residential.jpg',
+  Commercial: '/placeholders/commercial.jpg',
+  Industrial: '/placeholders/industrial.jpg',
+  Land: '/placeholders/land.jpg',
+  Hospitality: '/placeholders/commercial.jpg',
+  'Mixed-Use': '/placeholders/residential.jpg',
+  Agricultural: '/placeholders/land.jpg',
+  Institutional: '/placeholders/commercial.jpg',
+  'Special Purpose': '/placeholders/commercial.jpg',
 };
 
 /**
- * Returns a high-res contextual fallback property image based on the property type
+ * Returns a contextual property-related placeholder image based on property type or category.
  */
-export const getPropertyFallbackImage = (propertyType?: string): string => {
-  if (propertyType && PROPERTY_TYPE_FALLBACK_IMAGES[propertyType]) {
-    return PROPERTY_TYPE_FALLBACK_IMAGES[propertyType];
+export const getPropertyFallbackImage = (propertyType?: string | null): string => {
+  if (!propertyType || !propertyType.trim()) {
+    return DEFAULT_PROPERTY_FALLBACK_IMAGE;
   }
+
+  const trimmed = propertyType.trim();
+  if (PROPERTY_TYPE_FALLBACK_IMAGES[trimmed]) {
+    return PROPERTY_TYPE_FALLBACK_IMAGES[trimmed];
+  }
+
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.includes('industrial') ||
+    lower.includes('factory') ||
+    lower.includes('warehouse') ||
+    lower.includes('scrap') ||
+    lower.includes('machinery') ||
+    lower.includes('plant')
+  ) {
+    return PROPERTY_TYPE_FALLBACK_IMAGES.Industrial;
+  }
+  if (
+    lower.includes('commercial') ||
+    lower.includes('office') ||
+    lower.includes('shop') ||
+    lower.includes('retail') ||
+    lower.includes('showroom') ||
+    lower.includes('hospitality') ||
+    lower.includes('hotel') ||
+    lower.includes('resort') ||
+    lower.includes('inst') ||
+    lower.includes('authority') ||
+    lower.includes('school') ||
+    lower.includes('hospital') ||
+    lower.includes('special')
+  ) {
+    return PROPERTY_TYPE_FALLBACK_IMAGES.Commercial;
+  }
+  if (
+    lower.includes('land') ||
+    lower.includes('plot') ||
+    lower.includes('agri') ||
+    lower.includes('farm')
+  ) {
+    return PROPERTY_TYPE_FALLBACK_IMAGES.Land;
+  }
+  if (
+    lower.includes('residential') ||
+    lower.includes('house') ||
+    lower.includes('flat') ||
+    lower.includes('villa') ||
+    lower.includes('mixed')
+  ) {
+    return PROPERTY_TYPE_FALLBACK_IMAGES.Residential;
+  }
+
   return DEFAULT_PROPERTY_FALLBACK_IMAGE;
 };

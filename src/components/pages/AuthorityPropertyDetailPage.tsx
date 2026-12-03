@@ -7,6 +7,7 @@ import { PropertyWatermark } from '../PropertyWatermark';
 import { PageRoute } from '../Navbar';
 import { getShareableUrl, OFFICIAL_SITE_URL, buildEntitySlug, extractEntityId } from '../../utils/routes';
 import { useApi } from '../../context/ApiContext';
+import { getPropertyFallbackImage } from '../../data/fallbackImages';
 import {
   generateAuthorityPropertyMetadata,
   updateClientPageMetadata,
@@ -602,14 +603,21 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                     </div>
                   </>
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center text-slate-300">
-                    <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-[#D89B30] mb-3">
-                      <Landmark className="w-7 h-7" />
+                  <>
+                    <img
+                      src={getPropertyFallbackImage(property.property_type || 'Institutional')}
+                      alt={property.title || 'Authority Property'}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/15 pointer-events-none" />
+                    <PropertyWatermark variant="corner" position="top-right" size="md" />
+                    <div className="absolute top-4 left-4 flex items-center gap-2 pointer-events-none">
+                      <span className="px-3 py-1.5 rounded-xl bg-[#142533]/90 backdrop-blur-xs text-amber-300 text-xs font-mono font-semibold border border-white/15">
+                        Representative Photo
+                      </span>
                     </div>
-                    <p className="text-sm font-semibold text-white">
-                      No Property Photographs Uploaded
-                    </p>
-                  </div>
+                  </>
                 )}
               </div>
 

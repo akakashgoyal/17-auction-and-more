@@ -107,23 +107,28 @@ export const SharePropertyModal: React.FC<SharePropertyModalProps> = ({
     shareUrl = pageMeta.url;
   }
 
-  // Display Image resolution with safe 1200x630 JPEG fallback
-  let displayImage =
-    pageMeta?.imageUrl ||
-    'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?fit=crop&w=1200&h=630&q=80&fm=jpg';
+  // Display Image resolution with contextual property fallback for property/authority/asset shares
+  let fallbackPropertyImage = getPropertyFallbackImage(property?.propertyType);
+  let displayImage = '';
+
   if (property) {
+    fallbackPropertyImage = getPropertyFallbackImage(property.propertyType);
     displayImage =
       (property.images && property.images.length > 0 ? property.images[0] : '') ||
-      getPropertyFallbackImage(property.propertyType);
+      fallbackPropertyImage;
   } else if (authorityProperty) {
+    fallbackPropertyImage = getPropertyFallbackImage(
+      authorityProperty.property_type || 'Institutional'
+    );
     displayImage =
       authorityProperty.primary_image ||
-      (authorityProperty.images && authorityProperty.images.length > 0 ? authorityProperty.images[0].image_url : '') ||
-      'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?fit=crop&w=1200&h=630&q=80&fm=jpg';
+      (authorityProperty.images && authorityProperty.images.length > 0
+        ? authorityProperty.images[0].image_url
+        : '') ||
+      fallbackPropertyImage;
   } else if (auctionAsset) {
-    displayImage =
-      auctionAsset.asset_image ||
-      'https://images.unsplash.com/photo-1581092160607-ee22621dd758?fit=crop&w=1200&h=630&q=80&fm=jpg';
+    fallbackPropertyImage = getPropertyFallbackImage(auctionAsset.category || 'Industrial');
+    displayImage = auctionAsset.asset_image || fallbackPropertyImage;
   }
 
   // Resolve clean Title + Registered Address
@@ -319,16 +324,38 @@ export const SharePropertyModal: React.FC<SharePropertyModalProps> = ({
             className="block rounded-2xl border border-[#E2DDD2] bg-white overflow-hidden shadow-md group hover:border-[#D89B30]/60 transition-all cursor-pointer"
             title={shareTitle}
           >
-            {/* Visual Header / Property Image */}
-            <div className="relative aspect-16/9 w-full bg-slate-900 overflow-hidden">
-              <img
-                src={displayImage}
-                alt={shareTitle}
-                className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-700"
-                referrerPolicy="no-referrer"
-              />
-              <PropertyWatermark variant="corner" position="top-right" size="sm" />
-            </div>
+            {/* Visual Header: Property photo/placeholder for properties, clean branded banner for platform pages */}
+            {!isPlatformShare && displayImage ? (
+              <div className="relative aspect-16/9 w-full bg-slate-900 overflow-hidden">
+                <img
+                  src={displayImage}
+                  alt={shareTitle}
+                  className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-700"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    if (target.src !== fallbackPropertyImage) {
+                      target.src = fallbackPropertyImage;
+                    }
+                  }}
+                />
+                <PropertyWatermark variant="corner" position="top-right" size="sm" />
+              </div>
+            ) : (
+              <div className="relative px-5 py-6 bg-gradient-to-r from-[#142533] via-[#1c3346] to-[#142533] border-b border-white/10 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#D89B30] block">
+                    Official Distressed Asset Platform
+                  </span>
+                  <span className="font-serif text-lg font-bold text-white">
+                    {settings?.company_name || 'Auctions & More'}
+                  </span>
+                </div>
+                <span className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 text-[10px] font-mono font-semibold text-amber-200">
+                  auctionsandmore.in
+                </span>
+              </div>
+            )}
 
             {/* Title + Registered Address + Full Link */}
             <div className="p-4 bg-gradient-to-b from-white to-[#FAF8F5] space-y-1.5">

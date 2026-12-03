@@ -21,6 +21,7 @@ import {
   generateBlogMetadata,
   generatePageMetadata,
   updateClientPageMetadata,
+  applyFavicon,
 } from './utils/propertyMetadata';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -105,6 +106,7 @@ export default function App() {
   const [authorityBackPage, setAuthorityBackPage] = useState<'authority-properties' | 'authority-wise-properties'>('authority-properties');
   const [interestModalProperty, setInterestModalProperty] = useState<Property | null>(null);
   const [legalModalTab, setLegalModalTab] = useState<'privacy' | 'terms' | null>(null);
+  const [urlChangeTick, setUrlChangeTick] = useState<number>(0);
 
   // Sync state from current URL pathname
   const syncRouteFromLocation = useCallback(() => {
@@ -203,22 +205,32 @@ export default function App() {
     }
   }, [apiProperties, apiBlogs]);
 
-  // Listen for browser Back/Forward navigation & handle initial URL load
+  // Listen for browser Back/Forward & programmatic URL query updates
   useEffect(() => {
     syncRouteFromLocation();
 
     const handlePopState = () => {
       syncRouteFromLocation();
+      setUrlChangeTick((t) => t + 1);
+    };
+    const handleAppUrlChange = () => {
+      setUrlChangeTick((t) => t + 1);
     };
 
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('app-url-change', handleAppUrlChange);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('app-url-change', handleAppUrlChange);
+    };
   }, [syncRouteFromLocation]);
 
-  // Keep metadata and canonical URLs synced across all single pages & entity detail routes
+  // Keep metadata, favicon, and canonical URLs synced across all single pages & entity detail routes
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const origin = window.location.origin || 'https://auctionsandmore.in';
+    const faviconUrl = settings.favicon;
+    applyFavicon(faviconUrl);
 
     if (currentPage === 'property-detail' && selectedProperty) {
       const canonicalParam =
@@ -226,25 +238,26 @@ export default function App() {
         selectedPropertyId ||
         String(selectedProperty.id);
       const meta = generatePropertyMetadata(selectedProperty, origin, canonicalParam);
-      updateClientPageMetadata(meta);
+      updateClientPageMetadata({ ...meta, faviconUrl });
     } else if (currentPage === 'authority-property-detail' && selectedAuthorityProperty) {
       const meta = generateAuthorityPropertyMetadata(selectedAuthorityProperty, origin);
-      updateClientPageMetadata(meta);
+      updateClientPageMetadata({ ...meta, faviconUrl });
     } else if (currentPage === 'auction-detail' && selectedAuctionAsset) {
       const meta = generateAuctionAssetMetadata(selectedAuctionAsset, origin);
-      updateClientPageMetadata(meta);
+      updateClientPageMetadata({ ...meta, faviconUrl });
     } else if (currentPage === 'blog-detail' && selectedBlogPost) {
       const meta = generateBlogMetadata(selectedBlogPost, origin);
-      updateClientPageMetadata(meta);
+      updateClientPageMetadata({ ...meta, faviconUrl });
     } else if (
       currentPage !== 'property-detail' &&
       currentPage !== 'authority-property-detail' &&
       currentPage !== 'auction-detail' &&
       currentPage !== 'blog-detail'
     ) {
-      const currentPath = window.location.pathname || getCleanUrl(currentPage);
-      const meta = generatePageMetadata(currentPath, origin);
-      updateClientPageMetadata(meta);
+      const currentPathWithSearch =
+        (window.location.pathname || getCleanUrl(currentPage)) + (window.location.search || '');
+      const meta = generatePageMetadata(currentPathWithSearch, origin);
+      updateClientPageMetadata({ ...meta, faviconUrl });
     }
   }, [
     currentPage,
@@ -256,6 +269,8 @@ export default function App() {
     selectedAuctionId,
     selectedAuthorityPropertyId,
     selectedAuthorityId,
+    settings.favicon,
+    urlChangeTick,
   ]);
 
   // If apiProperties finishes loading while on property-detail route and selectedProperty is not yet set

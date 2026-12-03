@@ -98,20 +98,6 @@ export const BlogDetailPage: React.FC<BlogDetailPageProps> = ({
         if (res.success && res.blog) {
           setActivePost(res.blog);
 
-          // Update SEO Title & Description
-          if (res.blog.seo_title) {
-            document.title = res.blog.seo_title;
-          } else if (res.blog.title) {
-            document.title = `${res.blog.title} | Auctions & More`;
-          }
-
-          if (res.blog.seo_description) {
-            const metaDesc = document.querySelector('meta[name="description"]');
-            if (metaDesc) {
-              metaDesc.setAttribute('content', res.blog.seo_description);
-            }
-          }
-
           // Use API's related_blogs or fallback to context blogs excluding current
           if (res.related_blogs && res.related_blogs.length > 0) {
             setRelatedPosts(res.related_blogs.slice(0, 3));
@@ -597,12 +583,6 @@ export const BlogDetailPage: React.FC<BlogDetailPageProps> = ({
           <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
             {/* Card 1: Confidential Legal Advisory Consultation */}
             <div className="bg-[#142533] text-white rounded-3xl p-6 sm:p-8 space-y-5 border border-white/10 shadow-xl relative overflow-hidden group">
-              <div
-                className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-20 transition-transform duration-700 group-hover:scale-105 pointer-events-none"
-                style={{
-                  backgroundImage: `url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1000&q=80')`,
-                }}
-              />
               <div className="absolute inset-0 bg-gradient-to-t from-[#142533] via-[#142533]/90 to-[#142533]/95" />
 
               <div className="relative z-10 space-y-2.5">

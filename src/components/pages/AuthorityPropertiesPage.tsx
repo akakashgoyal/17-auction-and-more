@@ -19,6 +19,7 @@ import {
 import { formatINR } from '../../utils/storage';
 import { PageRoute } from '../Navbar';
 import { useApi } from '../../context/ApiContext';
+import { getPropertyFallbackImage } from '../../data/fallbackImages';
 import {
   Search,
   SlidersHorizontal,
@@ -889,21 +890,16 @@ export const AuthorityPropertiesPage: React.FC<AuthorityPropertiesPageProps> = (
                           >
                             <td className="py-3.5 px-4 max-w-[260px]">
                               <div className="flex items-center gap-3">
-                                {prop.primary_image ? (
-                                  <img
-                                    src={prop.primary_image}
-                                    alt={prop.title}
-                                    referrerPolicy="no-referrer"
-                                    onError={(e) => {
-                                      (e.currentTarget as HTMLImageElement).style.display = 'none';
-                                    }}
-                                    className="w-12 h-10 rounded-lg object-cover bg-slate-100 shrink-0 border border-slate-200"
-                                  />
-                                ) : (
-                                  <div className="w-12 h-10 rounded-lg bg-[#142533] text-[#D89B30] flex items-center justify-center shrink-0">
-                                    <Landmark className="w-4 h-4" />
-                                  </div>
-                                )}
+                                <img
+                                  src={prop.primary_image || getPropertyFallbackImage(prop.property_type || 'Institutional')}
+                                  alt={prop.title}
+                                  referrerPolicy="no-referrer"
+                                  onError={(e) => {
+                                    const fb = getPropertyFallbackImage(prop.property_type || 'Institutional');
+                                    if (e.currentTarget.src !== fb) e.currentTarget.src = fb;
+                                  }}
+                                  className="w-12 h-10 rounded-lg object-cover bg-slate-100 shrink-0 border border-slate-200"
+                                />
                                 <div className="min-w-0">
                                   <button
                                     type="button"

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { TeamMember } from '../types';
 import {
   X,
@@ -28,6 +28,12 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
   primaryPhone,
   primaryEmail,
 }) => {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [member?.id, member?.profile_image]);
+
   // Close on Escape key press
   useEffect(() => {
     if (!isOpen) return;
@@ -102,14 +108,30 @@ export const TeamMemberModal: React.FC<TeamMemberModalProps> = ({
                 {/* Subtle warm backlight glow */}
                 <div className="absolute inset-0 bg-radial from-[#D89B30]/15 via-transparent to-black/40 pointer-events-none" />
 
-                <img
-                  src={member.profile_image || 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=80'}
-                  alt={member.name}
-                  className="w-full h-full object-cover object-top relative z-10 transition-transform duration-500 group-hover:scale-105"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=80';
-                  }}
-                />
+                {member.profile_image && member.profile_image.trim() && !imgError ? (
+                  <img
+                    src={member.profile_image}
+                    alt={member.name}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover object-top relative z-10 transition-transform duration-500 group-hover:scale-105"
+                    onError={() => setImgError(true)}
+                  />
+                ) : (
+                  <div className="relative z-10 flex flex-col items-center justify-center text-center p-6 select-none">
+                    <div className="w-24 h-24 rounded-3xl bg-[#D89B30]/15 border border-[#D89B30]/40 text-[#D89B30] font-serif text-4xl font-bold flex items-center justify-center shadow-inner">
+                      {(member.name || 'AM')
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((part) => part[0])
+                        .join('')
+                        .toUpperCase()}
+                    </div>
+                    <span className="mt-3 text-[11px] font-mono uppercase tracking-widest text-slate-300">
+                      Executive Profile
+                    </span>
+                  </div>
+                )}
 
                 {/* Experience Tag floating at bottom */}
                 {cleanExperience && (

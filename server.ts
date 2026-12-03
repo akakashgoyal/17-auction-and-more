@@ -7,12 +7,15 @@ import {
   normalizeProperty,
   normalizeAuthorityProperty,
   normalizeAuctionAsset,
+  resolvePropertyImageUrl,
+  DEFAULT_BACKEND_FAVICON,
 } from './src/services/api.ts';
 import {
   generatePropertyMetadata,
   generateAuthorityPropertyMetadata,
   generateAuctionAssetMetadata,
   generateBlogMetadata,
+  generateAuthorityWiseMetadata,
   generatePageMetadata,
   renderHtmlHeadTags,
   GeneratedMetadata,
@@ -43,9 +46,11 @@ interface CacheEntry<T> {
 }
 const propertyCache = new Map<string, CacheEntry<any>>();
 const authorityPropertyCache = new Map<string, CacheEntry<any>>();
+const authorityInfoCache = new Map<string, CacheEntry<any>>();
 const auctionAssetCache = new Map<string, CacheEntry<any>>();
 const blogCache = new Map<string, CacheEntry<any>>();
 let propertyCatalogCache: CacheEntry<any[]> | null = null;
+let siteFaviconCache: CacheEntry<string> | null = null;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
 function getFromCache<T>(cache: Map<string, CacheEntry<T>>, key: string): T | null {
@@ -297,13 +302,44 @@ async function fetchBlogPost(slug: string): Promise<any | null> {
   return null;
 }
 
+async function fetchAuthorityInfo(authorityId: string): Promise<any | null> {
+  const clean = authorityId.trim();
+  if (!clean) return null;
+  const cached = getFromCache(authorityInfoCache, clean);
+  if (cached) return cached;
+
+  const json = await fetchJsonWithTimeout(`${BACKEND_API_BASE}/authority-properties/authority/${encodeURIComponent(clean)}`, 7000);
+  const auth = json?.authority || json?.data?.authority || null;
+  if (auth && typeof auth === 'object') {
+    setToCache(authorityInfoCache, clean, auth);
+    return auth;
+  }
+  return null;
+}
+
+async function getCachedSiteFavicon(): Promise<string> {
+  if (siteFaviconCache && Date.now() - siteFaviconCache.timestamp < CACHE_TTL_MS) {
+    return siteFaviconCache.data;
+  }
+  const json = await fetchJsonWithTimeout(`${BACKEND_API_BASE}/website-settings`, 5000);
+  const data = json?.data && typeof json.data === 'object' ? json.data : json;
+  const rawFavicon = data?.company?.favicon || data?.favicon || data?.website?.favicon;
+  const resolved =
+    (rawFavicon ? resolvePropertyImageUrl(rawFavicon) || String(rawFavicon) : DEFAULT_BACKEND_FAVICON) ||
+    DEFAULT_BACKEND_FAVICON;
+  siteFaviconCache = { data: resolved, timestamp: Date.now() };
+  return resolved;
+}
+
 /**
- * Inject dynamic Open Graph, Twitter, and Schema.org tags into HTML head
+ * Inject dynamic Open Graph, Twitter, Favicon, Keywords, and Schema.org tags into HTML head
  */
 function injectMetaIntoHtml(html: string, headTags: string): string {
-  let cleaned = html
+  const cleaned = html
+    .replace(/<link\s+rel=["'](?:shortcut\s+icon|icon|apple-touch-icon)["'][^>]*>/gi, '')
     .replace(/<title>[\s\S]*?<\/title>/gi, '')
     .replace(/<meta\s+name=["']description["'][^>]*>/gi, '')
+    .replace(/<meta\s+name=["']keywords["'][^>]*>/gi, '')
     .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, '')
     .replace(/<meta\s+property=["']og:[^"']+["'][^>]*>/gi, '')
     .replace(/<meta\s+name=["']twitter:[^"']+["'][^>]*>/gi, '')
@@ -343,13 +379,15 @@ app.get('/api/og-preview', async (req, res) => {
  * Resolve metadata object for any application path
  */
 async function resolveMetadataForPath(rawPath: string, baseUrl: string): Promise<GeneratedMetadata> {
-  const [pathOnly] = rawPath.split('?');
+  const [pathOnly, rawSearch = ''] = rawPath.split('?');
   let cleanPath = pathOnly.split('#')[0].replace(/\/+$/, '') || '/';
   try {
     cleanPath = decodeURIComponent(cleanPath);
   } catch {
     // keep raw path if malformed URI component
   }
+  const cleanSearch = rawSearch ? `?${rawSearch.split('#')[0]}` : '';
+  const cleanPathWithSearch = `${cleanPath}${cleanSearch}`;
   const lowerPath = cleanPath.toLowerCase();
 
   // 1. Bank Auction Property Detail: /property/:idOrSlug or /properties/:idOrSlug
@@ -375,7 +413,19 @@ async function resolveMetadataForPath(rawPath: string, baseUrl: string): Promise
     }
   }
 
-  // 2. Authority Property Detail: /authority-properties/:id (excluding catalog sub-paths)
+  // 2a. Authority-Wise Directory: /authority-properties/authority/:id
+  if (lowerPath.startsWith('/authority-properties/authority/')) {
+    const authId = cleanPath.slice('/authority-properties/authority/'.length).trim();
+    if (authId) {
+      const authInfo = await fetchAuthorityInfo(authId);
+      if (authInfo) {
+        return generateAuthorityWiseMetadata(authInfo, baseUrl, authId);
+      }
+    }
+    return generateAuthorityWiseMetadata(null, baseUrl, authId || undefined);
+  }
+
+  // 2b. Authority Property Detail: /authority-properties/:id (excluding catalog sub-paths)
   if (
     lowerPath.startsWith('/authority-properties/') &&
     !lowerPath.startsWith('/authority-properties/authority')
@@ -417,7 +467,13 @@ async function resolveMetadataForPath(rawPath: string, baseUrl: string): Promise
     if (param) {
       const rawBlog = await fetchBlogPost(param);
       if (rawBlog) {
-        return generateBlogMetadata(rawBlog, baseUrl);
+        return generateBlogMetadata(
+          {
+            ...rawBlog,
+            seo_keywords: rawBlog.seo_keywords || rawBlog.meta_keywords || rawBlog.keywords,
+          },
+          baseUrl
+        );
       }
     }
   }
@@ -433,8 +489,8 @@ async function resolveMetadataForPath(rawPath: string, baseUrl: string): Promise
     return generatePageMetadata('/404', baseUrl);
   }
 
-  // Dedicated Single-Page Metadata for all website pages (/, /properties, /about, /contact, etc.)
-  return generatePageMetadata(cleanPath, baseUrl);
+  // Dedicated Single-Page Metadata for all website pages (/, /properties?..., /about, /contact, etc.)
+  return generatePageMetadata(cleanPathWithSearch, baseUrl);
 }
 
 // Set up Vite in development mode or serve static files in production
@@ -459,8 +515,11 @@ app.get('*', async (req, res, next) => {
 
   try {
     const baseUrl = getRequestBaseUrl(req);
-    const meta = await resolveMetadataForPath(req.originalUrl || req.path, baseUrl);
-    const headTags = renderHtmlHeadTags(meta);
+    const [meta, faviconUrl] = await Promise.all([
+      resolveMetadataForPath(req.originalUrl || req.path, baseUrl),
+      getCachedSiteFavicon(),
+    ]);
+    const headTags = renderHtmlHeadTags({ ...meta, faviconUrl });
 
     let template: string;
     if (!isProduction && vite) {

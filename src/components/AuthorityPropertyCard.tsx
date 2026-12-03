@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AuthorityProperty } from '../types';
 import { formatINR } from '../utils/storage';
 import { PropertyWatermark } from './PropertyWatermark';
+import { getPropertyFallbackImage } from '../data/fallbackImages';
 import { useApi } from '../context/ApiContext';
 import {
   MapPin,
@@ -99,7 +100,8 @@ export const AuthorityPropertyCard: React.FC<AuthorityPropertyCardProps> = ({
   const { openAuthorityEnquiryModal, openShareModal } = useApi();
   const [imageError, setImageError] = useState(false);
 
-  const hasValidImage = Boolean(!imageError && property.primary_image);
+  const fallbackImage = getPropertyFallbackImage(property.property_type || 'Institutional');
+  const displayImage = !imageError && property.primary_image ? property.primary_image : fallbackImage;
   const statusInfo = getStatusLabelAndColor(property.status);
 
   const locationText = [property.city_name, property.state_name].filter(Boolean).join(', ');
@@ -123,38 +125,20 @@ export const AuthorityPropertyCard: React.FC<AuthorityPropertyCardProps> = ({
             onViewDetails(property);
           }
         }}
-        className="relative aspect-16/10 w-full overflow-hidden bg-[#142533] flex items-center justify-center cursor-pointer"
+        className="relative aspect-16/10 w-full overflow-hidden bg-slate-100 flex items-center justify-center cursor-pointer"
         title={property.title || 'View property details'}
       >
-        {hasValidImage ? (
-          <>
-            <img
-              src={property.primary_image!}
-              alt={property.title || 'Authority Property'}
-              referrerPolicy="no-referrer"
-              onError={() => setImageError(true)}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
-            <PropertyWatermark variant="corner" position="top-right" size="sm" />
-          </>
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-[#142533] via-[#1C3347] to-[#0D1A24] flex flex-col items-center justify-center p-6 text-center select-none">
-            <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-[#D89B30] mb-2.5">
-              <Landmark className="w-6 h-6" />
-            </div>
-            {property.authority?.short_name || property.authority?.name ? (
-              <span className="text-xs font-semibold text-slate-200 line-clamp-1">
-                {property.authority.short_name || property.authority.name}
-              </span>
-            ) : null}
-            {property.property_type ? (
-              <span className="text-[11px] text-slate-400 mt-0.5">{property.property_type}</span>
-            ) : null}
-          </div>
-        )}
+        <img
+          src={displayImage}
+          alt={property.title || 'Authority Property'}
+          referrerPolicy="no-referrer"
+          onError={() => setImageError(true)}
+          loading="lazy"
+          decoding="async"
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
+        <PropertyWatermark variant="corner" position="top-right" size="sm" />
 
         {/* Top Left Status Indicator (only if status is present in backend) */}
         {statusInfo.label && (

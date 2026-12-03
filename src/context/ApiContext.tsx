@@ -10,6 +10,7 @@ import { BlogPost, BlogPagination, DEFAULT_BLOG_PAGINATION } from '../data/blogD
 import { FAQItem } from '../data/faqData';
 import { Testimonial } from '../data/testimonialsData';
 import { parseUrlFilters, urlFiltersToApiParams } from '../utils/filterUtils';
+import { applyFavicon } from '../utils/propertyMetadata';
 import {
   WebsiteSettings,
   DEFAULT_WEBSITE_SETTINGS,
@@ -188,19 +189,14 @@ export const ApiProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [auctionAssetStats, setAuctionAssetStats] = useState<AuctionAssetStats>(DEFAULT_AUCTION_ASSET_STATS);
   const [isLoadingAuctionStats, setIsLoadingAuctionStats] = useState(false);
 
-  // 1. Fetch Website Settings
+  // 1. Fetch Website Settings & sync dynamic backend favicon
   useEffect(() => {
     let mounted = true;
+    applyFavicon(DEFAULT_WEBSITE_SETTINGS.favicon);
     getWebsiteSettings().then((res) => {
       if (mounted) {
         setSettings(res);
-        if (res.default_seo_title) {
-          document.title = res.default_seo_title;
-        }
-        const metaDesc = document.querySelector('meta[name="description"]');
-        if (metaDesc && res.default_meta_description) {
-          metaDesc.setAttribute('content', res.default_meta_description);
-        }
+        applyFavicon(res.favicon || DEFAULT_WEBSITE_SETTINGS.favicon);
       }
     });
     return () => {

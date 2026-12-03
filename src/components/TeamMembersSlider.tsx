@@ -26,6 +26,7 @@ export const TeamMembersSlider: React.FC<TeamMembersSliderProps> = ({
   const { teamMembers, isLoadingTeamMembers, settings } = useApi();
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [failedImageIds, setFailedImageIds] = useState<Record<string, boolean>>({});
 
   // Slider container ref
   const sliderRef = useRef<HTMLDivElement>(null);
@@ -198,15 +199,43 @@ export const TeamMembersSlider: React.FC<TeamMembersSliderProps> = ({
                   {/* Subtle inner radial spotlight */}
                   <div className="absolute inset-0 bg-radial from-[#D89B30]/20 via-transparent to-black/50 pointer-events-none" />
 
-                  <div className="relative w-36 h-44 sm:w-44 sm:h-52 rounded-2xl overflow-hidden shadow-lg group-hover:scale-105 transition-transform duration-500">
-                    <img
-                      src={member.profile_image || 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=80'}
-                      alt={member.name}
-                      className="w-full h-full object-cover object-top"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=600&q=80';
-                      }}
-                    />
+                  <div className="relative w-36 h-44 sm:w-44 sm:h-52 rounded-2xl overflow-hidden shadow-lg group-hover:scale-105 transition-transform duration-500 bg-[#0F1E2B] border border-white/10 flex items-center justify-center">
+                    {(() => {
+                      const memberKey = String(member.id || index);
+                      const hasPhoto = Boolean(
+                        member.profile_image &&
+                          member.profile_image.trim() &&
+                          !failedImageIds[memberKey]
+                      );
+                      const initials = (member.name || 'AM')
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((part) => part[0])
+                        .join('')
+                        .toUpperCase();
+
+                      return hasPhoto ? (
+                        <img
+                          src={member.profile_image}
+                          alt={member.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover object-top"
+                          onError={() =>
+                            setFailedImageIds((prev) => ({ ...prev, [memberKey]: true }))
+                          }
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center text-center p-4 select-none">
+                          <div className="w-16 h-16 rounded-2xl bg-[#D89B30]/15 border border-[#D89B30]/40 text-[#D89B30] font-serif text-2xl font-bold flex items-center justify-center shadow-inner">
+                            {initials}
+                          </div>
+                          <span className="mt-2.5 text-[10px] font-mono uppercase tracking-widest text-slate-300">
+                            Leadership
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Experience Badge on Portrait */}

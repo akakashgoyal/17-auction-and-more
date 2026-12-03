@@ -127,12 +127,6 @@ export const ContactPage: React.FC = () => {
         {/* Left Column: Direct Contact Details & Mandate Information */}
         <div className="lg:col-span-5 space-y-4">
           <div className="bg-[#142533] text-white rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl border border-white/10 relative overflow-hidden group">
-            <div
-              className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-20 transition-transform duration-700 group-hover:scale-105 pointer-events-none"
-              style={{
-                backgroundImage: `url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1000&q=80')`,
-              }}
-            />
             <div className="absolute inset-0 bg-gradient-to-t from-[#142533] via-[#142533]/85 to-[#142533]/90 pointer-events-none" />
 
             <div className="relative z-10 space-y-1.5">

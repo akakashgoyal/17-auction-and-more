@@ -423,9 +423,9 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
             <div className="lg:col-span-8 space-y-4">
               <div className="flex flex-wrap items-center gap-2.5">
                 {bankName && (
-                  <span className="px-3 py-1.5 rounded-lg bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-bold flex items-center gap-2 shadow-2xs">
+                  <span className="px-3.5 py-1.5 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-bold flex items-center gap-2.5 shadow-2xs">
                     {bankLogoUrl ? (
-                      <span className="h-5 sm:h-6 w-8 sm:w-9 px-1 py-0.5 rounded bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden">
+                      <span className="h-7 sm:h-8 w-12 sm:w-14 px-1.5 py-1 rounded-md bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
                         <img
                           src={bankLogoUrl}
                           alt={`${bankName} Logo`}
@@ -434,7 +434,7 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                         />
                       </span>
                     ) : (
-                      <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                      <Landmark className="w-4 h-4 text-[#D89B30] shrink-0" />
                     )}
                     <span>Bank: <strong className="font-extrabold text-[#142533]">{bankName}</strong></span>
                   </span>
@@ -674,6 +674,11 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                         alt={property.title}
                         className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-700"
                         referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          const fb = getPropertyFallbackImage(property.propertyType);
+                          if (target.src !== fb) target.src = fb;
+                        }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
 
@@ -878,7 +883,7 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                 {bankName && (
                   <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D5] col-span-2 sm:col-span-1 flex items-center gap-3 min-w-0">
                     {bankLogoUrl && (
-                      <div className="h-10 w-14 sm:h-11 sm:w-16 px-1.5 py-1 rounded-xl bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                      <div className="h-12 w-[72px] sm:h-14 sm:w-[88px] px-2 py-1 rounded-xl bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
                         <img
                           src={bankLogoUrl}
                           alt={`${bankName} Logo`}
@@ -910,7 +915,7 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                       <span className="text-slate-500 font-mono">Bank Name</span>
                       <div className="col-span-2 sm:col-span-3 flex flex-wrap items-center gap-2.5 min-w-0">
                         {bankLogoUrl && (
-                          <span className="h-7 w-14 sm:h-8 sm:w-16 px-1.5 py-0.5 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                          <span className="h-9 w-16 sm:h-10 sm:w-20 px-2 py-1 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
                             <img
                               src={bankLogoUrl}
                               alt={`${bankName} Logo`}
@@ -1296,6 +1301,11 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                         alt={rel.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          const fb = getPropertyFallbackImage(rel.propertyType);
+                          if (target.src !== fb) target.src = fb;
+                        }}
                       />
                       <PropertyWatermark variant="corner" position="top-right" size="sm" />
                       <div className="absolute top-3 left-3 flex items-center gap-1.5 z-15">
@@ -1318,9 +1328,9 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                           <span className="text-xs text-slate-500 font-medium block">{rel.propertyType}</span>
                         )}
                         {(relBankInfo.displayName || relBankLogoUrl) && (
-                          <div className="flex items-center gap-2 px-2 py-1 rounded-lg bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-[11px] font-semibold w-fit max-w-full">
+                          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-[11px] font-semibold w-fit max-w-full">
                             {relBankLogoUrl ? (
-                              <span className="h-5 w-7 px-0.5 py-0.5 rounded bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden">
+                              <span className="h-6 w-10 sm:h-7 sm:w-11 px-1 py-0.5 rounded bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden">
                                 <img
                                   src={relBankLogoUrl}
                                   alt={`${relBankInfo.displayName || 'Bank'} logo`}
@@ -1336,7 +1346,7 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                                 />
                               </span>
                             ) : (
-                              <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                              <Landmark className="w-4 h-4 text-[#D89B30] shrink-0" />
                             )}
                             {relBankInfo.displayName && (
                               <span className="truncate font-bold text-[#142533]">
