@@ -226,99 +226,91 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
 
   return (
     <div className="min-h-screen bg-[#FBF9F5]">
-      {/* Hero Header */}
-      <div className="bg-[#142533] text-white pt-10 pb-12 sm:pb-14 relative overflow-hidden border-b border-[#D89B30]/20">
-        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#3B82F6_1px,transparent_1px)] [background-size:16px_16px]" />
-
-        <div className="w-full max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-12 xl:px-16 relative z-10">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="max-w-3xl">
-              <div className="inline-flex items-center gap-2 text-blue-300 text-xs font-semibold uppercase tracking-wider mb-3">
-                <Cog className="w-3.5 h-3.5 text-[#D89B30]" />
-                <span>Heavy Industry, Manufacturing Units &amp; Machinery</span>
-              </div>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-serif text-white tracking-tight">
-                Plant &amp; Machinery Auctions
-              </h1>
-              <p className="mt-2.5 text-slate-300 text-sm sm:text-base leading-relaxed">
-                Explore bank-authorized SARFAESI &amp; IBC auctions for industrial manufacturing plants, equipment, and factory machinery lots directly from published notices.
-              </p>
+      <div className="w-full max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-12 xl:px-16 py-5 sm:py-6 space-y-5">
+        {/* Compact Light Page Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-1">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#D89B30] uppercase tracking-wider">
+              <Cog className="w-4 h-4" />
+              <span>Heavy Industry, Manufacturing Units &amp; Machinery</span>
             </div>
-
-            {/* Quick Action buttons */}
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={openCustomerRequirementModal}
-                className="px-5 py-3 rounded-xl bg-[#D89B30] hover:bg-[#C58920] text-[#142533] text-xs font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Post Machinery Requirement</span>
-              </button>
-              {onNavigate && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('scrap-auctions', '/scrap-auctions')}
-                  className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 transition-all flex items-center gap-2 cursor-pointer"
-                >
-                  <span>View Scrap Auctions</span>
-                </button>
-              )}
-            </div>
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#142533]">
+              Plant &amp; Machinery Auctions
+            </h1>
+            <p className="text-xs sm:text-sm text-[#64748B] max-w-3xl">
+              Explore bank-authorized SARFAESI &amp; IBC auctions for industrial manufacturing plants, equipment, and factory machinery lots directly from published notices.
+            </p>
           </div>
 
-          {/* Dynamic Subcategory Filter Buttons (rendered strictly when backend returns subcategories) */}
-          {filterMeta.machinerySubTypes.length > 0 && (
-            <div className="mt-8 pt-6 border-t border-white/10">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center justify-between">
-                <span>Available Machinery Subcategories</span>
-                <span className="text-[11px] text-[#D89B30]">
-                  {filterMeta.machinerySubTypes.length}{' '}
-                  {filterMeta.machinerySubTypes.length === 1 ? 'Subcategory' : 'Subcategories'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={openCustomerRequirementModal}
+              className="px-4 py-2 rounded-xl bg-[#FAF1DE] hover:bg-[#F3E2BD] border border-[#D89B30]/40 text-[#9A6007] text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#D89B30]" />
+              <span>Post Machinery Requirement</span>
+            </button>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('scrap-auctions', '/scrap-auctions')}
+                className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-[#142533] text-xs font-semibold border border-slate-200 transition-all flex items-center gap-2 cursor-pointer shadow-2xs"
+              >
+                <span>View Scrap Auctions</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Dynamic Subcategory Filter Buttons (rendered strictly when backend returns subcategories) */}
+        {filterMeta.machinerySubTypes.length > 0 && (
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-2xs space-y-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+              <span>Available Machinery Subcategories</span>
+              <span className="text-[#9A6007]">
+                {filterMeta.machinerySubTypes.length}{' '}
+                {filterMeta.machinerySubTypes.length === 1 ? 'Subcategory' : 'Subcategories'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
+              <button
+                type="button"
+                onClick={() => {
+                  setSubType('All');
+                  setCurrentPage(1);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-all cursor-pointer ${
+                  subType === 'All'
+                    ? 'bg-[#D89B30] text-[#142533] shadow-2xs'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                All Machinery ({pagination.total})
+              </button>
+              {filterMeta.machinerySubTypes.map((cat) => (
                 <button
+                  key={cat}
                   type="button"
                   onClick={() => {
-                    setSubType('All');
+                    setSubType(cat);
                     setCurrentPage(1);
                   }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-all cursor-pointer ${
-                    subType === 'All'
-                      ? 'bg-[#D89B30] text-[#142533] shadow-sm'
-                      : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white'
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium shrink-0 transition-all cursor-pointer ${
+                    subType === cat
+                      ? 'bg-[#D89B30] text-[#142533] font-bold shadow-2xs'
+                      : 'bg-[#FAF8F5] text-slate-700 hover:bg-[#FAF1DE] border border-slate-200'
                   }`}
                 >
-                  All Machinery ({pagination.total})
+                  {cat}
                 </button>
-                {filterMeta.machinerySubTypes.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => {
-                      setSubType(cat);
-                      setCurrentPage(1);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-medium shrink-0 transition-all cursor-pointer ${
-                      subType === cat
-                        ? 'bg-[#D89B30] text-[#142533] font-bold shadow-sm'
-                        : 'bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white border border-white/10'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
 
-      {/* Main Content Area */}
-      <div className="w-full max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-12 xl:px-16 py-8">
         {/* Search & Filter Bar */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs mb-8 space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs space-y-4">
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
             {/* Title Search */}
             <div className="relative flex-1">

@@ -47,7 +47,7 @@ export const AuctionCtaBanner: React.FC<AuctionCtaBannerProps> = ({
               className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl bg-[#D89B30] hover:bg-[#C58920] text-[#142533] font-bold text-xs sm:text-sm transition-all shadow-md hover:shadow-lg flex items-center gap-2 cursor-pointer"
             >
               <Phone className="w-4 h-4 text-[#142533]" />
-              <span>Primary Desk: {settings.primary_phone}</span>
+              <span>Advisory Desk: {settings.primary_phone}</span>
             </a>
 
             <a
@@ -57,7 +57,7 @@ export const AuctionCtaBanner: React.FC<AuctionCtaBannerProps> = ({
               className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm transition-all shadow-md hover:shadow-lg flex items-center gap-2 cursor-pointer"
             >
               <MessageSquare className="w-4 h-4" />
-              <span>WhatsApp Mandate Desk</span>
+              <span>WhatsApp Advisory Desk</span>
             </a>
 
             <a

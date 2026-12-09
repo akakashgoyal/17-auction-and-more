@@ -124,13 +124,6 @@ export const PropertyEnquiryModal: React.FC<PropertyEnquiryModalProps> = ({
               <span className="font-semibold uppercase tracking-wider text-[10px] text-[#D89B30]">
                 Property Context
               </span>
-              <div className="flex items-center gap-1.5 font-mono text-[11px] bg-white px-2 py-0.5 rounded-md border border-[#E2E8F0]">
-                {property.propertyReferenceNo ? (
-                  <span>Ref: <strong className="text-[#142533]">{property.propertyReferenceNo}</strong></span>
-                ) : (
-                  <span>Ref: <strong className="text-[#142533]">AM-{property.id}</strong></span>
-                )}
-              </div>
             </div>
 
             <div className="space-y-1">

@@ -2,15 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Property, PropertyDocument } from '../../types';
 import { formatINR, calculateDiscount } from '../../utils/storage';
 import { useApi } from '../../context/ApiContext';
-import { getPropertyById } from '../../services/api';
+import { getPropertyById, getProperties } from '../../services/api';
 import { resolveMatchedBank } from '../../utils/bankUtils';
+import { rankSimilarByBudgetLocationCity } from '../../utils/similarPropertyUtils';
 import {
   ArrowLeft,
   MapPin,
-  Clock,
   Building,
   CheckCircle2,
-  Calendar,
   Phone,
   FileText,
   Download,
@@ -18,7 +17,6 @@ import {
   Bell,
   ArrowRight,
   MessageSquare,
-  Gavel,
   ChevronRight,
   Home,
   Check,
@@ -28,6 +26,7 @@ import {
   Landmark,
   Sparkles,
   AlertCircle,
+  Calendar,
 } from 'lucide-react';
 import { PageRoute } from '../Navbar';
 import { AuctionCtaBanner } from '../AuctionCtaBanner';
@@ -67,14 +66,67 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
   const [bankLogoFailed, setBankLogoFailed] = useState(false);
   const [failedRelatedBankLogos, setFailedRelatedBankLogos] = useState<Record<string, boolean>>({});
 
-  const { properties: apiProperties, banks, settings, openShareModal } = useApi();
+  const [catalogProperties, setCatalogProperties] = useState<Property[]>([]);
+
+  const {
+    properties: apiProperties,
+    homeProperties,
+    banks,
+    settings,
+    openShareModal,
+  } = useApi();
   const primaryPhone = settings?.primary_phone || '';
   const whatsappNumber = settings?.whatsapp_number || '';
+
+  useEffect(() => {
+    let active = true;
+    getProperties({ per_page: 100 })
+      .then((res) => {
+        if (active && res?.success && Array.isArray(res.properties)) {
+          setCatalogProperties(res.properties);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const matchedBankInfo = useMemo(
     () => resolveMatchedBank(property, banks),
     [property, banks]
   );
+
+  // Find comparable properties prioritized strictly by Budget -> Location -> City
+  const relatedProperties = useMemo(() => {
+    if (!property) return [];
+    const poolMap = new Map<string, Property>();
+    for (const p of [...catalogProperties, ...homeProperties, ...apiProperties]) {
+      if (p && p.id !== undefined && p.id !== null) {
+        poolMap.set(String(p.id), p);
+      }
+    }
+    return rankSimilarByBudgetLocationCity(
+      property,
+      Array.from(poolMap.values()),
+      (item) => {
+        const postPrice = Number(
+          item.postAuctionPrice ?? item.raw?.post_auction_price ?? 0
+        );
+        const effectivePrice = postPrice > 0 ? postPrice : Number(item.reservePrice || 0);
+        return {
+          id: item.id,
+          price: effectivePrice,
+          locality: item.areaName || item.location?.locality || '',
+          address: item.location?.address || '',
+          city: item.cityName || item.location?.city || '',
+          state: item.stateName || item.location?.state || '',
+          category: item.category || item.propertyType || '',
+        };
+      },
+      3
+    );
+  }, [property, catalogProperties, homeProperties, apiProperties]);
 
   // Synchronize initial property or fetch complete property record by id/slug from API
   useEffect(() => {
@@ -147,38 +199,6 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
       updateClientPageMetadata(meta);
     }
   }, [property, propertyIdOrSlug]);
-
-  // Real countdown logic based on actual auction date from API (MUST be declared before any conditional early returns)
-  const [timeLeft, setTimeLeft] = useState<{ days: number; hours: number; minutes: number; seconds: number } | null>(null);
-  const hasValidAuctionDate = Boolean(
-    property?.auctionDate && !isNaN(new Date(property.auctionDate).getTime())
-  );
-
-  useEffect(() => {
-    if (!hasValidAuctionDate || !property?.auctionDate) {
-      setTimeLeft(null);
-      return;
-    }
-
-    const targetDateStr = property.auctionDate;
-    const updateCountdown = () => {
-      const target = new Date(targetDateStr).getTime();
-      const diff = Math.max(0, target - Date.now());
-      if (diff === 0) {
-        setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
-        return;
-      }
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-      setTimeLeft({ days, hours, minutes, seconds });
-    };
-
-    updateCountdown();
-    const interval = setInterval(updateCountdown, 1000);
-    return () => clearInterval(interval);
-  }, [property?.auctionDate, hasValidAuctionDate]);
 
   const isLoading = initialLoading || internalLoading;
   const isNotFound = initialNotFound || internalNotFound || (!property && !isLoading);
@@ -302,6 +322,8 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
     }
   };
   const formattedPostAuctionDate = formatPostAuctionDate(rawPostAuctionDate);
+  const formattedAuctionDate = formatPostAuctionDate(property.auctionDate);
+  const formattedEmdDeadline = formatPostAuctionDate(property.emdDeadline);
 
   // Real location formatting using actual API values
   const addressParts = [
@@ -325,12 +347,6 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
       openShareModal(property);
     }
   };
-
-  // Find comparable properties from actual API data
-  const relatedProperties = apiProperties
-    .filter((p) => p.id !== property.id)
-    .filter((p) => p.category === property.category || p.location.city === property.location.city)
-    .slice(0, 3);
 
   // Documents from API
   const propertyDocs: PropertyDocument[] = property.documents || [];
@@ -361,25 +377,11 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
             >
               Auction Inventory
             </button>
-            {property.auctionCategory && (
-              <>
-                <ChevronRight className="w-3 h-3 text-slate-500 hidden sm:inline-block" />
-                <span className="text-[#D89B30] font-mono hidden sm:inline-block">
-                  {property.auctionCategory} Auction
-                </span>
-              </>
-            )}
             <ChevronRight className="w-3 h-3 text-slate-500 hidden sm:inline-block" />
             <span className="text-slate-400 font-mono truncate max-w-[200px] sm:max-w-xs">{property.title}</span>
           </div>
 
           <div className="flex items-center gap-2.5">
-            {property.auctionCategory && (
-              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-slate-300">
-                <Gavel className="w-3.5 h-3.5 text-[#D89B30]" />
-                <span>{property.auctionCategory} Auction</span>
-              </div>
-            )}
 
             {primaryVideoUrl && (
               <a
@@ -423,42 +425,30 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
             <div className="lg:col-span-8 space-y-4">
               <div className="flex flex-wrap items-center gap-2.5">
                 {bankName && (
-                  <span className="px-3.5 py-1.5 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-bold flex items-center gap-2.5 shadow-2xs">
+                  <span
+                    className={`rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-bold flex items-center gap-2.5 shadow-2xs ${
+                      bankLogoUrl ? 'p-0 pr-3.5 overflow-hidden' : 'px-3.5 py-1.5'
+                    }`}
+                  >
                     {bankLogoUrl ? (
-                      <span className="h-7 sm:h-8 w-12 sm:w-14 px-1.5 py-1 rounded-md bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                      <span className="h-9 sm:h-10 w-16 sm:w-20 p-0 bg-white border-r border-[#EAE3D2] flex items-center justify-center shrink-0 overflow-hidden">
                         <img
                           src={bankLogoUrl}
                           alt={`${bankName} Logo`}
                           onError={() => setBankLogoFailed(true)}
-                          className="max-h-full max-w-full object-contain"
+                          className="w-full h-full object-contain"
                         />
                       </span>
                     ) : (
                       <Landmark className="w-4 h-4 text-[#D89B30] shrink-0" />
                     )}
-                    <span>Bank: <strong className="font-extrabold text-[#142533]">{bankName}</strong></span>
+                    <span className="py-1.5">Bank: <strong className="font-extrabold text-[#142533]">{bankName}</strong></span>
                   </span>
                 )}
-                {property.auctionCategory && (
-                  <span className="px-3 py-1.5 rounded-lg bg-[#FAF1DE] border border-[#F3DFB4] text-[#9A6007] text-xs font-mono font-bold flex items-center gap-1.5">
-                    <Gavel className="w-3.5 h-3.5 text-[#9A6007]" />
-                    <span>{property.auctionCategory}</span>
-                  </span>
-                )}
-                {property.propertyReferenceNo && (
-                  <span className="px-3 py-1.5 rounded-lg bg-[#FAF1DE] border border-[#F3DFB4] text-[#9A6007] text-xs font-mono font-bold flex items-center gap-1.5 shadow-2xs">
-                    <FileText className="w-3.5 h-3.5 text-[#9A6007]" />
-                    <span>Property Ref No: <strong>{property.propertyReferenceNo}</strong></span>
-                  </span>
-                )}
-                {property.propertyType && (
-                  <span className="px-3 py-1.5 rounded-lg bg-white border border-[#D5CEBF] text-[#142533] text-xs font-semibold shadow-2xs">
-                    {property.propertyType}
-                  </span>
-                )}
-                {property.propertySubType && (
-                  <span className="px-3 py-1.5 rounded-lg bg-white border border-[#D5CEBF] text-slate-600 text-xs font-medium shadow-2xs">
-                    {property.propertySubType}
+                {formattedAuctionDate && (
+                  <span className="px-3.5 py-1.5 rounded-xl bg-white border border-[#E2DDD2] text-[#142533] text-xs font-mono font-bold flex items-center gap-1.5 shadow-2xs">
+                    <Calendar className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                    <span>Auction Date: {formattedAuctionDate}</span>
                   </span>
                 )}
                 {primaryVideoUrl && (
@@ -474,66 +464,29 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                     <ExternalLink className="w-2.5 h-2.5" />
                   </a>
                 )}
-                {property.status === 'live-today' ? (
-                  <span className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold font-mono flex items-center gap-1.5 animate-pulse shadow-sm">
-                    <span className="w-2 h-2 rounded-full bg-white animate-ping" />
-                    <span>LIVE E-AUCTION TODAY</span>
-                  </span>
-                ) : property.auctionDate ? (
-                  <span className="px-3 py-1.5 rounded-lg bg-[#FAF1DE] border border-[#F3DFB4] text-[#9A6007] text-xs font-semibold flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#9A6007]" />
-                    <span>
-                      Auction Date:{' '}
-                      {new Date(property.auctionDate).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </span>
-                  </span>
-                ) : null}
               </div>
 
               <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-extrabold text-[#142533] tracking-tight leading-tight">
                 {property.title}
               </h1>
 
-              <div className="flex flex-wrap items-center gap-3 sm:gap-6 text-xs sm:text-sm text-slate-600">
-                {formattedAddress && (
-                  <>
-                    <a
-                      href={googleMapsHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 font-medium text-slate-700 hover:text-[#D89B30] transition-colors group cursor-pointer"
-                      title="Open location in Google Maps"
-                    >
-                      <MapPin className="w-4 h-4 text-[#D89B30] group-hover:scale-110 transition-transform shrink-0" />
-                      <span className="underline decoration-dotted decoration-slate-300 underline-offset-4 group-hover:decoration-[#D89B30]">
-                        {formattedAddress}
-                      </span>
-                      <ExternalLink className="w-3 h-3 text-[#D89B30] opacity-70 group-hover:opacity-100 shrink-0" />
-                    </a>
-                    <span className="text-slate-300 hidden sm:inline">|</span>
-                  </>
-                )}
-                {property.propertyReferenceNo && (
-                  <>
-                    <span className="text-slate-300 hidden sm:inline">|</span>
-                    <span className="flex items-center gap-1.5 font-mono text-[#9A6007] font-bold bg-[#FAF1DE] border border-[#F3DFB4] px-2 py-0.5 rounded shadow-2xs">
-                      <span>Property Ref No: {property.propertyReferenceNo}</span>
+              {formattedAddress && (
+                <div className="flex flex-wrap items-center gap-3 sm:gap-6 text-xs sm:text-sm text-slate-600">
+                  <a
+                    href={googleMapsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 font-medium text-slate-700 hover:text-[#D89B30] transition-colors group cursor-pointer"
+                    title="Open location in Google Maps"
+                  >
+                    <MapPin className="w-4 h-4 text-[#D89B30] group-hover:scale-110 transition-transform shrink-0" />
+                    <span className="underline decoration-dotted decoration-slate-300 underline-offset-4 group-hover:decoration-[#D89B30]">
+                      {formattedAddress}
                     </span>
-                  </>
-                )}
-                {property.auctionReferenceNo && (
-                  <>
-                    <span className="text-slate-300 hidden sm:inline">|</span>
-                    <span className="flex items-center gap-1.5 font-mono text-slate-500">
-                      <span>Auction Ref: {property.auctionReferenceNo}</span>
-                    </span>
-                  </>
-                )}
-              </div>
+                    <ExternalLink className="w-3 h-3 text-[#D89B30] opacity-70 group-hover:opacity-100 shrink-0" />
+                  </a>
+                </div>
+              )}
             </div>
 
             {/* Right 4 cols: High-Impact Pricing Snapshot Box */}
@@ -619,26 +572,28 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#F1EFEA] text-xs">
-                {property.emdAmount > 0 && (
+              {(property.emdAmount > 0 || formattedEmdDeadline) && (
+                <div className="rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block font-mono">EMD Amount</span>
-                    <span className="font-bold text-[#9A6007] font-mono">{formatINR(property.emdAmount)}</span>
-                  </div>
-                )}
-                {property.emdDeadline && (
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block font-mono">EMD Deadline</span>
-                    <span className="font-bold text-slate-800 font-mono">
-                      {new Date(property.emdDeadline).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-[#9A6007] block font-mono">
+                      EMD Amount
+                    </span>
+                    <span className="font-extrabold text-sm sm:text-base text-[#142533] font-mono tabular-nums">
+                      {property.emdAmount > 0 ? formatINR(property.emdAmount) : 'On Request'}
                     </span>
                   </div>
-                )}
-              </div>
+                  {formattedEmdDeadline && (
+                    <div className="text-right">
+                      <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block font-mono">
+                        EMD Last Date
+                      </span>
+                      <span className="font-bold text-xs text-[#142533] font-mono">
+                        {formattedEmdDeadline}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <button
                 id={`btn-hero-express-interest-${property.id}`}
@@ -660,15 +615,15 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
           <div className="lg:col-span-8 space-y-8">
             {/* Gallery Viewer */}
             <div className="space-y-3">
-              <div className="rounded-3xl overflow-hidden bg-slate-900 aspect-16/10 relative border border-[#E2DDD2] shadow-lg group">
-                {(() => {
-                  const hasRealImages = property.images && property.images.length > 0;
-                  const currentImg = hasRealImages
-                    ? property.images[selectedImageIndex] || property.images[0]
-                    : getPropertyFallbackImage(property.propertyType);
+              {(() => {
+                const hasRealImages = property.images && property.images.length > 0;
+                const currentImg = hasRealImages
+                  ? property.images[selectedImageIndex] || property.images[0]
+                  : getPropertyFallbackImage(property.propertyType);
 
-                  return (
-                    <>
+                return (
+                  <>
+                    <div className="rounded-3xl overflow-hidden bg-slate-900 aspect-16/10 relative border border-[#E2DDD2] shadow-lg group">
                       <img
                         src={currentImg}
                         alt={property.title}
@@ -680,53 +635,40 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                           if (target.src !== fb) target.src = fb;
                         }}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
-
-                      {/* Official Brand Logo Watermark - Placed at Top-Right so it NEVER overlaps bottom address or top-left badges */}
+                      {/* Official Brand Logo Watermark only */}
                       <PropertyWatermark variant="corner" position="top-right" size="md" />
+                    </div>
 
-                      {/* Floating Top-Left Badges */}
-                      <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
-                        {hasRealImages ? (
-                          <span className="px-3 py-1.5 rounded-xl bg-[#142533]/90 backdrop-blur-md text-white text-xs font-mono font-bold border border-white/10 shadow-sm">
+                    {/* Clean Address, Map & Gallery Meta Bar Below Image */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white rounded-2xl p-3.5 sm:px-4 border border-[#E2DDD2] text-xs shadow-2xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <MapPin className="w-4 h-4 text-[#D89B30] shrink-0" />
+                        <span className="font-medium text-slate-700 truncate">
+                          {formattedAddress || property.title}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+                        {hasRealImages && (
+                          <span className="px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-[#E8E2D5] text-[#142533] text-[11px] font-mono font-semibold">
                             Photo {selectedImageIndex + 1} of {property.images.length}
                           </span>
-                        ) : (
-                          <span className="px-3 py-1.5 rounded-xl bg-[#142533]/90 backdrop-blur-md text-amber-300 text-xs font-mono font-bold border border-white/10 shadow-sm">
-                            Representative Photo
-                          </span>
                         )}
+                        <a
+                          href={googleMapsHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-lg bg-[#D89B30] hover:bg-[#C58920] text-[#142533] font-bold text-[11px] flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
+                          title="Open location in Google Maps"
+                        >
+                          <MapPin className="w-3 h-3" />
+                          <span>Open Map</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
                       </div>
-                    </>
-                  );
-                })()}
-
-                {/* Floating Bottom Info Plate */}
-                <div className="absolute bottom-4 left-4 right-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-black/60 backdrop-blur-md rounded-2xl p-3.5 border border-white/15 text-white text-xs">
-                  <div className="flex items-center gap-2 truncate">
-                    <MapPin className="w-4 h-4 text-[#D89B30] shrink-0" />
-                    <span className="font-medium truncate">{formattedAddress || property.title}</span>
-                  </div>
-                  <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                    <a
-                      href={googleMapsHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2.5 py-1 rounded-lg bg-[#D89B30] hover:bg-[#C58920] text-[#142533] font-bold text-[11px] flex items-center gap-1 transition-all shadow-xs cursor-pointer"
-                      title="Open location in Google Maps"
-                    >
-                      <MapPin className="w-3 h-3" />
-                      <span>Open Map</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                    {property.propertyType && (
-                      <div className="font-mono text-slate-200 text-[11px]">
-                        Type: {property.propertyType} {property.propertySubType ? `(${property.propertySubType})` : ''}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
+                    </div>
+                  </>
+                );
+              })()}
 
               {/* Thumbnails Carousel */}
               {property.images && property.images.length > 1 && (
@@ -774,11 +716,6 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                 <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#142533]">
                   Listing Details &amp; Specifications
                 </h3>
-                {property.auctionCategory && (
-                  <span className="text-xs font-mono font-bold text-[#9A6007]">
-                    {property.auctionCategory}
-                  </span>
-                )}
               </div>
 
               {/* Post-Auction / Bank Sale Price Section - ONLY when valid */}
@@ -869,30 +806,23 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                   </div>
                 ) : null}
 
-                {property.propertyType && (
-                  <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D5]">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block font-mono">
-                      Property Type
-                    </span>
-                    <span className="font-bold text-sm sm:text-base text-[#142533] mt-0.5 block">
-                      {property.propertyType}
-                    </span>
-                  </div>
-                )}
-
                 {bankName && (
-                  <div className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D5] col-span-2 sm:col-span-1 flex items-center gap-3 min-w-0">
+                  <div
+                    className={`rounded-2xl bg-[#FAF8F5] border border-[#E8E2D5] col-span-2 sm:col-span-1 flex items-center gap-3 min-w-0 ${
+                      bankLogoUrl ? 'p-0 pr-4 overflow-hidden' : 'p-4'
+                    }`}
+                  >
                     {bankLogoUrl && (
-                      <div className="h-12 w-[72px] sm:h-14 sm:w-[88px] px-2 py-1 rounded-xl bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                      <div className="h-full min-h-[60px] w-20 sm:w-24 p-0 bg-white border-r border-[#E8E2D5] flex items-center justify-center shrink-0 overflow-hidden">
                         <img
                           src={bankLogoUrl}
                           alt={`${bankName} Logo`}
                           onError={() => setBankLogoFailed(true)}
-                          className="max-h-full max-w-full object-contain"
+                          className="w-full h-full object-contain"
                         />
                       </div>
                     )}
-                    <div className="min-w-0 flex-1">
+                    <div className={`min-w-0 flex-1 ${bankLogoUrl ? 'py-3' : ''}`}>
                       <span className="text-[10px] uppercase font-bold text-slate-400 block font-mono">
                         Bank Name
                       </span>
@@ -915,12 +845,12 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                       <span className="text-slate-500 font-mono">Bank Name</span>
                       <div className="col-span-2 sm:col-span-3 flex flex-wrap items-center gap-2.5 min-w-0">
                         {bankLogoUrl && (
-                          <span className="h-9 w-16 sm:h-10 sm:w-20 px-2 py-1 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
+                          <span className="h-10 w-18 sm:h-11 sm:w-22 p-0 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
                             <img
                               src={bankLogoUrl}
                               alt={`${bankName} Logo`}
                               onError={() => setBankLogoFailed(true)}
-                              className="max-h-full max-w-full object-contain"
+                              className="w-full h-full object-contain"
                             />
                           </span>
                         )}
@@ -928,16 +858,28 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                       </div>
                     </div>
                   )}
-                  {property.propertyReferenceNo && (
-                    <div className="grid grid-cols-3 sm:grid-cols-4 px-4 py-2.5 bg-amber-50/50">
-                      <span className="text-[#9A6007] font-mono font-semibold">Property Ref No</span>
-                      <span className="col-span-2 sm:col-span-3 font-mono font-black text-[#9A6007]">{property.propertyReferenceNo}</span>
+                  {formattedAuctionDate && (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 px-4 py-2.5">
+                      <span className="text-slate-500 font-mono">Auction Date</span>
+                      <span className="col-span-2 sm:col-span-3 font-mono font-bold text-[#142533]">
+                        {formattedAuctionDate}
+                      </span>
                     </div>
                   )}
-                  {property.propertySubType && (
+                  {property.emdAmount > 0 && (
                     <div className="grid grid-cols-3 sm:grid-cols-4 px-4 py-2.5">
-                      <span className="text-slate-500 font-mono">Sub-Type</span>
-                      <span className="col-span-2 sm:col-span-3 font-medium text-slate-800">{property.propertySubType}</span>
+                      <span className="text-slate-500 font-mono">EMD Amount</span>
+                      <span className="col-span-2 sm:col-span-3 font-mono font-bold text-[#142533]">
+                        {formatINR(property.emdAmount)}
+                      </span>
+                    </div>
+                  )}
+                  {formattedEmdDeadline && (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 px-4 py-2.5">
+                      <span className="text-slate-500 font-mono">EMD Last Date</span>
+                      <span className="col-span-2 sm:col-span-3 font-mono font-bold text-[#142533]">
+                        {formattedEmdDeadline}
+                      </span>
                     </div>
                   )}
                   {property.location?.city && (
@@ -1058,61 +1000,10 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
             <div className="bg-[#142533] text-white rounded-3xl p-6 sm:p-7 space-y-5 border border-white/10 shadow-xl relative overflow-hidden">
               <div className="flex items-center justify-between border-b border-white/10 pb-4">
                 <span className="text-xs font-mono font-bold text-[#D89B30] uppercase tracking-wider flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-[#D89B30]" />
-                  <span>Auction Timeline</span>
+                  <Landmark className="w-3.5 h-3.5 text-[#D89B30]" />
+                  <span>Advisory &amp; Pricing Desk</span>
                 </span>
-                {property.auctionCategory && (
-                  <span className="text-xs text-slate-300 font-mono">
-                    {property.auctionCategory}
-                  </span>
-                )}
               </div>
-
-              {/* Dynamic Countdown */}
-              {hasValidAuctionDate && timeLeft ? (
-                <div className="space-y-1 text-center bg-white/5 p-4 rounded-2xl border border-white/10">
-                  <span className="text-[11px] font-mono text-slate-300 uppercase tracking-wide block">
-                    Time Left for Bidding &amp; EMD
-                  </span>
-                  <div className="grid grid-cols-4 gap-1.5 text-center pt-2">
-                    <div className="bg-black/35 p-2 rounded-xl">
-                      <span className="font-serif text-xl sm:text-2xl font-bold text-[#D89B30] block">{timeLeft.days}</span>
-                      <span className="text-[9px] uppercase tracking-wider block text-slate-400 font-mono">Days</span>
-                    </div>
-                    <div className="bg-black/35 p-2 rounded-xl">
-                      <span className="font-serif text-xl sm:text-2xl font-bold text-white block">
-                        {String(timeLeft.hours).padStart(2, '0')}
-                      </span>
-                      <span className="text-[9px] uppercase tracking-wider block text-slate-400 font-mono">Hours</span>
-                    </div>
-                    <div className="bg-black/35 p-2 rounded-xl">
-                      <span className="font-serif text-xl sm:text-2xl font-bold text-white block">
-                        {String(timeLeft.minutes).padStart(2, '0')}
-                      </span>
-                      <span className="text-[9px] uppercase tracking-wider block text-slate-400 font-mono">Mins</span>
-                    </div>
-                    <div className="bg-black/35 p-2 rounded-xl">
-                      <span className="font-serif text-xl sm:text-2xl font-bold text-white block">
-                        {String(timeLeft.seconds).padStart(2, '0')}
-                      </span>
-                      <span className="text-[9px] uppercase tracking-wider block text-slate-400 font-mono">Secs</span>
-                    </div>
-                  </div>
-                </div>
-              ) : property.auctionDate ? (
-                <div className="space-y-1 text-center bg-white/5 p-4 rounded-2xl border border-white/10">
-                  <span className="text-[11px] font-mono text-slate-300 uppercase tracking-wide block">
-                    Auction Schedule
-                  </span>
-                  <p className="font-serif text-lg font-bold text-white pt-1">
-                    {new Date(property.auctionDate).toLocaleDateString('en-IN', {
-                      day: 'numeric',
-                      month: 'short',
-                      year: 'numeric',
-                    })}
-                  </p>
-                </div>
-              ) : null}
 
               {/* Financial Breakdown Rows */}
               <div className="space-y-2.5 text-xs pt-1">
@@ -1144,21 +1035,33 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                     {property.reservePrice > 0 ? formatINR(property.reservePrice) : 'On Request'}
                   </span>
                 </div>
+
                 {property.emdAmount > 0 && (
                   <div className="flex justify-between py-1.5 border-b border-white/10">
                     <span className="text-slate-300">EMD Amount:</span>
-                    <span className="font-bold text-[#D89B30] font-mono text-sm">{formatINR(property.emdAmount)}</span>
+                    <span className="font-mono font-bold text-[#D89B30] text-sm">
+                      {formatINR(property.emdAmount)}
+                    </span>
                   </div>
                 )}
-                {property.emdDeadline && (
+
+                {formattedEmdDeadline && (
                   <div className="flex justify-between py-1.5 border-b border-white/10">
-                    <span className="text-slate-300">EMD Deadline:</span>
-                    <span className="font-bold text-white font-mono">
-                      {new Date(property.emdDeadline).toLocaleDateString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
+                    <span className="text-slate-300">EMD Last Date:</span>
+                    <span className="font-mono font-semibold text-white text-sm">
+                      {formattedEmdDeadline}
+                    </span>
+                  </div>
+                )}
+
+                {formattedAuctionDate && (
+                  <div className="flex justify-between py-1.5 border-b border-white/10">
+                    <span className="text-slate-300 flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-[#D89B30]" />
+                      <span>Auction Date:</span>
+                    </span>
+                    <span className="font-mono font-bold text-white text-sm">
+                      {formattedAuctionDate}
                     </span>
                   </div>
                 )}
@@ -1308,29 +1211,25 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                         }}
                       />
                       <PropertyWatermark variant="corner" position="top-right" size="sm" />
-                      <div className="absolute top-3 left-3 flex items-center gap-1.5 z-15">
-                        {rel.auctionCategory && (
-                          <span className="px-2.5 py-1 rounded bg-[#142533]/90 text-[#D89B30] font-mono text-[10px] font-bold">
-                            {rel.auctionCategory}
-                          </span>
-                        )}
-                        {relDiscount > 0 && (
-                          <span className="px-2.5 py-1 rounded bg-[#D89B30] text-[#142533] font-bold text-[10px]">
-                            Save ~{relDiscount}%
-                          </span>
-                        )}
-                      </div>
                     </div>
 
                     <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                       <div className="space-y-1.5">
-                        {rel.propertyType && (
-                          <span className="text-xs text-slate-500 font-medium block">{rel.propertyType}</span>
+                        {relDiscount > 0 && (
+                          <div>
+                            <span className="px-2 py-0.5 rounded bg-[#D89B30] text-[#142533] font-bold text-[10px]">
+                              Save ~{relDiscount}%
+                            </span>
+                          </div>
                         )}
                         {(relBankInfo.displayName || relBankLogoUrl) && (
-                          <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-[11px] font-semibold w-fit max-w-full">
+                          <div
+                            className={`flex items-center gap-2 rounded-lg bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-[11px] font-semibold w-fit max-w-full ${
+                              relBankLogoUrl ? 'p-0 pr-2.5 overflow-hidden' : 'px-2.5 py-1'
+                            }`}
+                          >
                             {relBankLogoUrl ? (
-                              <span className="h-6 w-10 sm:h-7 sm:w-11 px-1 py-0.5 rounded bg-white border border-[#E2DDD2] flex items-center justify-center shrink-0 overflow-hidden">
+                              <span className="h-8 w-14 sm:h-9 sm:w-16 p-0 bg-white border-r border-[#EAE3D2] flex items-center justify-center shrink-0 overflow-hidden">
                                 <img
                                   src={relBankLogoUrl}
                                   alt={`${relBankInfo.displayName || 'Bank'} logo`}
@@ -1340,7 +1239,7 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                                       [relBankKey]: true,
                                     }))
                                   }
-                                  className="max-h-full max-w-full object-contain"
+                                  className="w-full h-full object-contain"
                                   loading="lazy"
                                   decoding="async"
                                 />
@@ -1349,7 +1248,7 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                               <Landmark className="w-4 h-4 text-[#D89B30] shrink-0" />
                             )}
                             {relBankInfo.displayName && (
-                              <span className="truncate font-bold text-[#142533]">
+                              <span className="truncate font-bold text-[#142533] py-1">
                                 {relBankInfo.displayName}
                               </span>
                             )}
@@ -1358,6 +1257,12 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                         <h4 className="font-serif font-bold text-sm text-[#142533] group-hover:text-[#9A6007] transition-colors line-clamp-2">
                           {rel.title}
                         </h4>
+                        {rel.auctionDate && (
+                          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 font-mono">
+                            <Calendar className="w-3 h-3 text-[#D89B30] shrink-0" />
+                            <span>Auction: {formatPostAuctionDate(rel.auctionDate)}</span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
@@ -1375,6 +1280,11 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                               </span>
                             )}
                           </div>
+                          {rel.emdAmount > 0 && (
+                            <span className="text-[11px] font-mono font-semibold text-slate-600 block mt-0.5">
+                              EMD: <strong className="text-[#142533]">{formatINR(rel.emdAmount)}</strong>
+                            </span>
+                          )}
                         </div>
                         <span className="text-xs font-bold text-[#D89B30] flex items-center gap-1">
                           <span>View Details</span>

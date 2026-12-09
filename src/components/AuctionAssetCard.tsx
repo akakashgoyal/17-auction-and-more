@@ -7,14 +7,12 @@ import { useApi } from '../context/ApiContext';
 import { resolveMatchedBankByFields } from '../utils/bankUtils';
 import {
   MapPin,
-  Calendar,
   Building2,
   Share2,
   ArrowRight,
-  Recycle,
-  Cog,
   Scale,
   Bell,
+  Calendar,
 } from 'lucide-react';
 
 interface AuctionAssetCardProps {
@@ -66,31 +64,27 @@ export const AuctionAssetCard: React.FC<AuctionAssetCardProps> = ({
         };
 
   const hasValidImage = Boolean(!imageError && asset.asset_image);
-  const isScrap = (asset.category || '').toLowerCase().includes('scrap');
-
-  const formattedDate = asset.auction_date
-    ? (() => {
-        const d = new Date(asset.auction_date.replace(' ', 'T'));
-        return isNaN(d.getTime())
-          ? asset.auction_date
-          : d.toLocaleDateString('en-IN', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            });
-      })()
-    : '';
 
   const locationText = [asset.city, asset.state].filter(Boolean).join(', ');
   const reserveNum = asset.reserve_price !== null && asset.reserve_price !== undefined ? Number(asset.reserve_price) : NaN;
-  const emdNum = asset.emd_amount !== null && asset.emd_amount !== undefined ? Number(asset.emd_amount) : NaN;
   const hasReserve = !isNaN(reserveNum) && reserveNum > 0;
+  const emdNum = asset.emd_amount !== null && asset.emd_amount !== undefined ? Number(asset.emd_amount) : NaN;
   const hasEmd = !isNaN(emdNum) && emdNum > 0;
   const hasQuantity = asset.quantity !== null && asset.quantity !== undefined && String(asset.quantity).trim() !== '' && Number(asset.quantity) > 0;
+  const formattedDate = (() => {
+    if (!asset.auction_date || !asset.auction_date.trim()) return '';
+    const d = new Date(asset.auction_date.trim().replace(' ', 'T'));
+    if (isNaN(d.getTime())) return asset.auction_date.trim();
+    return d.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  })();
 
   return (
     <div className="group bg-white rounded-2xl border border-slate-200/80 hover:border-[#D89B30]/60 shadow-xs hover:shadow-xl transition-all duration-300 flex flex-col overflow-hidden">
-      {/* Top Image or Branded Asset Header */}
+      {/* Top Image - Only company logo watermark */}
       <div
         onClick={() => onViewDetails(asset)}
         className="relative aspect-[16/10] bg-[#142533] overflow-hidden cursor-pointer flex items-center justify-center"
@@ -108,93 +102,49 @@ export const AuctionAssetCard: React.FC<AuctionAssetCardProps> = ({
           loading="lazy"
           decoding="async"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
         <PropertyWatermark variant="corner" position="top-right" size="sm" />
-        {!hasValidImage && (
-          <span className="absolute bottom-3 right-3 z-10 px-2 py-0.5 rounded bg-black/55 backdrop-blur-xs text-[9px] font-mono font-semibold text-amber-200 border border-white/15 pointer-events-none">
-            Representative Photo
-          </span>
-        )}
-
-        {/* Top Badges Row */}
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {asset.category && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold tracking-wide backdrop-blur-md bg-white/95 text-[#142533] shadow-xs">
-                {isScrap ? (
-                  <Recycle className="w-3 h-3 text-[#D89B30]" />
-                ) : (
-                  <Cog className="w-3 h-3 text-blue-600" />
-                )}
-                <span>{asset.category}</span>
-              </span>
-            )}
-
-            {asset.sub_type && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium backdrop-blur-md bg-black/60 text-white border border-white/20">
-                {asset.sub_type}
-              </span>
-            )}
-          </div>
-
-          {statusConfig.label && (
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border backdrop-blur-md shadow-xs ${statusConfig.badgeClass}`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dotClass}`} />
-              <span>{statusConfig.label}</span>
-            </span>
-          )}
-        </div>
-
-        {/* Bottom Image Overlay: Listing ID, Reference Number & Bank */}
-        <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-2 text-white pointer-events-none">
-          <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-            <span className="inline-block px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-[#142533]/90 text-amber-300 border border-white/10 tracking-wider">
-              Listing ID: {asset.id}
-            </span>
-            {asset.reference_no && (
-              <span className="inline-block px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-black/60 text-white/90 border border-white/10 tracking-wider">
-                REF: {asset.reference_no}
-              </span>
-            )}
-          </div>
-
-          {(asset.bank_name || bankLogoUrl) && (
-            <div className="flex items-center gap-2 text-xs text-white/95 bg-black/65 px-2.5 py-1 rounded-md backdrop-blur-xs truncate max-w-[55%]">
-              {bankLogoUrl ? (
-                <span className="h-6 sm:h-7 w-10 sm:w-12 px-1 py-0.5 rounded bg-white flex items-center justify-center shrink-0 overflow-hidden">
-                  <img
-                    src={bankLogoUrl}
-                    alt={`${asset.bank_name || 'Bank'} logo`}
-                    onError={() => setBankLogoFailed(true)}
-                    className="max-h-full max-w-full object-contain"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </span>
-              ) : (
-                <Building2 className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
-              )}
-              {asset.bank_name && <span className="truncate font-medium">{asset.bank_name}</span>}
-            </div>
-          )}
-        </div>
       </div>
 
       {/* Content Section */}
       <div className="p-4 sm:p-5 flex flex-col flex-1">
-        {/* Category & Listing ID Header */}
-        <div className="flex items-center justify-between gap-2 text-[11px] mb-2 font-mono">
-          <span className="text-slate-500 font-medium">
-            Listing ID: <strong className="text-[#142533] font-semibold">{asset.id}</strong>
-          </span>
-          {asset.reference_no && (
-            <span className="text-slate-400 font-medium truncate">
-              Ref: {asset.reference_no}
+        {/* Status Row */}
+        {statusConfig.label && (
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-2.5">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusConfig.badgeClass}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dotClass}`} />
+              <span>{statusConfig.label}</span>
             </span>
-          )}
-        </div>
+          </div>
+        )}
+
+        {/* Official Bank Name & Logo (Zero padding around logo, strictly in card body) */}
+        {(asset.bank_name || bankLogoUrl) && (
+          <div
+            className={`flex items-center gap-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full mb-2.5 shadow-2xs ${
+              bankLogoUrl ? 'p-0 pr-3 overflow-hidden' : 'px-3 py-1.5'
+            }`}
+          >
+            {bankLogoUrl ? (
+              <span className="h-9 sm:h-10 w-16 sm:w-20 p-0 bg-white border-r border-[#EAE3D2] flex items-center justify-center shrink-0 overflow-hidden">
+                <img
+                  src={bankLogoUrl}
+                  alt={`${asset.bank_name || 'Bank'} logo`}
+                  onError={() => setBankLogoFailed(true)}
+                  className="w-full h-full object-contain"
+                  loading="lazy"
+                  decoding="async"
+                />
+              </span>
+            ) : (
+              <Building2 className="w-4 h-4 text-[#D89B30] shrink-0" />
+            )}
+            {asset.bank_name && (
+              <span className="truncate font-bold text-[#142533] py-1.5">{asset.bank_name}</span>
+            )}
+          </div>
+        )}
 
         {asset.title && (
           <h3
@@ -229,25 +179,29 @@ export const AuctionAssetCard: React.FC<AuctionAssetCardProps> = ({
           </div>
         )}
 
-        {/* Pricing Grid (only if reserve or EMD exists) */}
+        {/* Reserve Price & EMD (only when present) */}
         {(hasReserve || hasEmd) && (
-          <div className="mt-auto pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 bg-[#FAF8F5] p-3 rounded-xl mb-4">
+          <div
+            className={`mt-auto pt-3 border-t border-slate-100 bg-[#FAF8F5] p-3 rounded-xl mb-4 grid gap-3 ${
+              hasReserve && hasEmd ? 'grid-cols-2' : 'grid-cols-1'
+            }`}
+          >
             {hasReserve && (
-              <div>
+              <div className="min-w-0">
                 <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
                   Reserve Price
                 </div>
-                <div className="text-sm sm:text-base font-extrabold text-[#142533] font-mono mt-0.5">
+                <div className="text-sm sm:text-base font-extrabold text-[#142533] font-mono mt-0.5 truncate">
                   {formatINR(reserveNum)}
                 </div>
               </div>
             )}
             {hasEmd && (
-              <div>
-                <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+              <div className={`min-w-0 ${hasReserve ? 'border-l border-slate-200/80 pl-3' : ''}`}>
+                <div className="text-[10px] uppercase font-bold tracking-wider text-[#9A6007]">
                   EMD Amount
                 </div>
-                <div className="text-sm sm:text-base font-semibold text-slate-700 font-mono mt-0.5">
+                <div className="text-sm sm:text-base font-extrabold text-[#142533] font-mono mt-0.5 truncate">
                   {formatINR(emdNum)}
                 </div>
               </div>
@@ -257,24 +211,12 @@ export const AuctionAssetCard: React.FC<AuctionAssetCardProps> = ({
 
         {/* Auction Date & Card Actions */}
         <div className="space-y-3 mt-auto">
-          {(formattedDate || asset.auction_platform) && (
-            <div className="flex items-center justify-between text-xs text-slate-600">
-              {formattedDate ? (
-                <span className="flex items-center gap-1.5 font-medium">
-                  <Calendar className="w-3.5 h-3.5 text-[#D89B30]" />
-                  <span>
-                    Auction: <strong className="text-slate-800">{formattedDate}</strong>
-                  </span>
-                </span>
-              ) : (
-                <span />
-              )}
-
-              {asset.auction_platform && (
-                <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded truncate max-w-[130px]">
-                  {asset.auction_platform}
-                </span>
-              )}
+          {formattedDate && (
+            <div className="flex items-center gap-1.5 text-xs text-slate-600">
+              <Calendar className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+              <span className="font-medium text-slate-700 font-mono">
+                Auction: {formattedDate}
+              </span>
             </div>
           )}
 

@@ -257,60 +257,50 @@ export const ScrapAuctionsPage: React.FC<ScrapAuctionsPageProps> = ({
 
   return (
     <div className="min-h-screen bg-[#FBF9F5]">
-      {/* Hero Header */}
-      <div className="bg-[#142533] text-white pt-10 pb-12 sm:pb-14 relative overflow-hidden border-b border-[#D89B30]/20">
-        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#D89B30_1px,transparent_1px)] [background-size:16px_16px]" />
-
-        <div className="w-full max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-12 xl:px-16 relative z-10">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="max-w-3xl">
-              <div className="inline-flex items-center gap-2 text-[#D89B30] text-xs font-semibold uppercase tracking-wider mb-3">
-                <Recycle className="w-3.5 h-3.5 text-[#D89B30]" />
-                <span>Industrial Scrap &amp; Plant Machinery Auctions</span>
-              </div>
-
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold font-serif text-white tracking-tight leading-tight">
-                Industrial Scrap, Plant &amp; Machinery Auctions
-              </h1>
-
-              <p className="mt-3 text-slate-300 text-sm sm:text-base leading-relaxed">
-                Explore live and upcoming bank-authorized auctions for industrial scrap materials and plant &amp; machinery lots directly synchronized with published notices.
-              </p>
+      <div className="w-full max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-12 xl:px-16 py-5 sm:py-6 space-y-5">
+        {/* Compact Light Page Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-1">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#D89B30] uppercase tracking-wider">
+              <Recycle className="w-4 h-4" />
+              <span>Industrial Scrap &amp; Plant Machinery Auctions</span>
             </div>
 
-            {/* Quick Action buttons */}
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={openCustomerRequirementModal}
-                className="px-5 py-3 rounded-xl bg-[#D89B30] hover:bg-[#C58920] text-[#142533] text-xs font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Post Buyer Requirement</span>
-              </button>
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#142533]">
+              Industrial Scrap, Plant &amp; Machinery Auctions
+            </h1>
 
-              {settings.primary_phone && (
-                <a
-                  href={`tel:${settings.primary_phone}`}
-                  className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold border border-white/20 transition-all flex items-center gap-2"
-                >
-                  <Phone className="w-4 h-4 text-[#D89B30]" />
-                  <span>{settings.primary_phone}</span>
-                </a>
-              )}
-            </div>
+            <p className="text-xs sm:text-sm text-[#64748B] max-w-3xl">
+              Explore live and upcoming bank-authorized auctions for industrial scrap materials and plant &amp; machinery lots directly synchronized with published notices.
+            </p>
           </div>
 
-          {/* Category Switcher Tabs */}
-          <div className="mt-8 pt-6 border-t border-white/10">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-3 flex items-center justify-between">
-              <span>Select Auction Category</span>
-              <span className="text-[11px] text-[#D89B30] font-normal">
-                Showing {pagination.total} Verified Lots
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={openCustomerRequirementModal}
+              className="px-4 py-2 rounded-xl bg-[#FAF1DE] hover:bg-[#F3E2BD] border border-[#D89B30]/40 text-[#9A6007] text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#D89B30]" />
+              <span>Post Buyer Requirement</span>
+            </button>
 
-            <div className="flex flex-wrap items-center gap-2.5">
+            {settings.primary_phone && (
+              <a
+                href={`tel:${settings.primary_phone}`}
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-[#142533] text-xs font-semibold border border-slate-200 transition-all flex items-center gap-1.5 shadow-2xs"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#D89B30]" />
+                <span>{settings.primary_phone}</span>
+              </a>
+            )}
+          </div>
+        </div>
+
+        {/* Category Switcher & Subcategories Bar */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Scrap Auctions Tab */}
               <button
                 type="button"
@@ -319,13 +309,13 @@ export const ScrapAuctionsPage: React.FC<ScrapAuctionsPageProps> = ({
                   setSubType('All');
                   setCurrentPage(1);
                 }}
-                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                   category === 'Scrap'
-                    ? 'bg-[#D89B30] text-[#142533] shadow-md ring-2 ring-[#D89B30]/40'
-                    : 'bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white border border-white/15'
+                    ? 'bg-[#142533] text-white shadow-xs'
+                    : 'bg-[#F8F9FA] text-[#142533] hover:bg-[#FAF1DE] border border-slate-200'
                 }`}
               >
-                <Recycle className="w-4 h-4" />
+                <Recycle className="w-3.5 h-3.5 text-[#D89B30]" />
                 <span>
                   Scrap Auctions{filterMeta.scrapCount > 0 ? ` (${filterMeta.scrapCount})` : ''}
                 </span>
@@ -339,13 +329,13 @@ export const ScrapAuctionsPage: React.FC<ScrapAuctionsPageProps> = ({
                   setSubType('All');
                   setCurrentPage(1);
                 }}
-                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                   category === 'Plant & Machinery'
-                    ? 'bg-[#D89B30] text-[#142533] shadow-md ring-2 ring-[#D89B30]/40'
-                    : 'bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white border border-white/15'
+                    ? 'bg-[#142533] text-white shadow-xs'
+                    : 'bg-[#F8F9FA] text-[#142533] hover:bg-[#FAF1DE] border border-slate-200'
                 }`}
               >
-                <Cog className="w-4 h-4" />
+                <Cog className="w-3.5 h-3.5 text-[#D89B30]" />
                 <span>
                   Plant &amp; Machinery{filterMeta.machineryCount > 0 ? ` (${filterMeta.machineryCount})` : ''}
                 </span>
@@ -359,44 +349,37 @@ export const ScrapAuctionsPage: React.FC<ScrapAuctionsPageProps> = ({
                   setSubType('All');
                   setCurrentPage(1);
                 }}
-                className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
                   category === 'All'
-                    ? 'bg-[#D89B30] text-[#142533] shadow-md ring-2 ring-[#D89B30]/40'
-                    : 'bg-white/10 text-slate-200 hover:bg-white/20 hover:text-white border border-white/15'
+                    ? 'bg-[#142533] text-white shadow-xs'
+                    : 'bg-[#F8F9FA] text-[#142533] hover:bg-[#FAF1DE] border border-slate-200'
                 }`}
               >
-                <Layers className="w-4 h-4" />
+                <Layers className="w-3.5 h-3.5 text-[#D89B30]" />
                 <span>
                   All Scrap &amp; Machinery{filterMeta.totalCount > 0 ? ` (${filterMeta.totalCount})` : ''}
                 </span>
               </button>
             </div>
+
+            <span className="text-xs font-mono font-semibold text-slate-500">
+              Showing {pagination.total} Verified Lots
+            </span>
           </div>
 
-          {/* Dynamic Subcategory Filter Buttons (rendered strictly when backend returns subcategories) */}
           {activeSubcategories.length > 0 && (
-            <div className="mt-5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
-                <span>
-                  {category === 'Plant & Machinery'
-                    ? 'Available Machinery Subcategories'
-                    : category === 'Scrap'
-                    ? 'Available Scrap Subcategories'
-                    : 'Available Subcategories'}
-                </span>
-                <span className="text-[11px] text-[#D89B30]">{activeSubcategories.length} Subcategories</span>
-              </div>
-              <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
+            <div className="pt-3 border-t border-slate-100">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
                 <button
                   type="button"
                   onClick={() => {
                     setSubType('All');
                     setCurrentPage(1);
                   }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-all cursor-pointer ${
                     subType === 'All'
-                      ? 'bg-white text-[#142533] shadow-xs'
-                      : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white'
+                      ? 'bg-[#D89B30] text-[#142533] shadow-2xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
                   All Subcategories
@@ -411,8 +394,8 @@ export const ScrapAuctionsPage: React.FC<ScrapAuctionsPageProps> = ({
                     }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-medium shrink-0 transition-all cursor-pointer ${
                       subType === cat
-                        ? 'bg-[#D89B30] text-[#142533] font-bold shadow-sm'
-                        : 'bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white border border-white/10'
+                        ? 'bg-[#D89B30] text-[#142533] font-bold shadow-2xs'
+                        : 'bg-[#FAF8F5] text-slate-700 hover:bg-[#FAF1DE] border border-slate-200'
                     }`}
                   >
                     {cat}
@@ -422,12 +405,9 @@ export const ScrapAuctionsPage: React.FC<ScrapAuctionsPageProps> = ({
             </div>
           )}
         </div>
-      </div>
 
-      {/* Main Content Area */}
-      <div className="w-full max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-12 xl:px-16 py-8">
         {/* Search & Filter Bar */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs mb-8 space-y-4">
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs space-y-4">
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
             {/* Title Search */}
             <div className="relative flex-1">

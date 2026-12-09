@@ -1,13 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { AuthorityProperty } from '../../types';
-import { getAuthorityPropertyById } from '../../services/api';
+import { getAuthorityPropertyById, getAuthorityProperties } from '../../services/api';
 import { formatINR } from '../../utils/storage';
-import { getStatusLabelAndColor } from '../AuthorityPropertyCard';
+import {
+  AuthorityPropertyCard,
+  getStatusLabelAndColor,
+  formatAuthorityDateTime,
+} from '../AuthorityPropertyCard';
 import { PropertyWatermark } from '../PropertyWatermark';
 import { PageRoute } from '../Navbar';
 import { getShareableUrl, OFFICIAL_SITE_URL, buildEntitySlug, extractEntityId } from '../../utils/routes';
 import { useApi } from '../../context/ApiContext';
 import { getPropertyFallbackImage } from '../../data/fallbackImages';
+import { rankSimilarByBudgetLocationCity } from '../../utils/similarPropertyUtils';
 import {
   generateAuthorityPropertyMetadata,
   updateClientPageMetadata,
@@ -16,7 +21,6 @@ import {
   ArrowLeft,
   ArrowRight,
   MapPin,
-  Calendar,
   Landmark,
   FileText,
   Download,
@@ -40,6 +44,7 @@ import {
   CreditCard,
   Bell,
   Share2,
+  Calendar,
 } from 'lucide-react';
 
 export interface AuthorityPropertyDetailPageProps {
@@ -47,33 +52,8 @@ export interface AuthorityPropertyDetailPageProps {
   initialProperty?: AuthorityProperty | null;
   onBack: () => void;
   onSelectAuthority: (authorityId: number) => void;
+  onSelectProperty?: (property: AuthorityProperty) => void;
   onNavigate: (page: PageRoute, customUrl?: string) => void;
-}
-
-function formatFullDateTime(dateStr?: string | null): string {
-  if (!dateStr || !dateStr.trim()) return '';
-  try {
-    const normalized = dateStr.trim().replace(' ', 'T');
-    const d = new Date(normalized);
-    if (isNaN(d.getTime())) return dateStr.trim();
-    const hasTime = dateStr.includes(':') && !dateStr.endsWith('00:00:00');
-    if (hasTime) {
-      return d.toLocaleString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    }
-    return d.toLocaleDateString('en-IN', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  } catch {
-    return dateStr.trim();
-  }
 }
 
 function formatDocumentType(docType?: string | null): string {
@@ -89,6 +69,7 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
   initialProperty,
   onBack,
   onSelectAuthority,
+  onSelectProperty,
   onNavigate,
 }) => {
   const { settings, openAuthorityEnquiryModal, openShareModal } = useApi();
@@ -97,6 +78,7 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
   const [property, setProperty] = useState<AuthorityProperty | null>(
     initialProperty && String(initialProperty.id) === normalizedPropId ? initialProperty : null
   );
+  const [candidateProperties, setCandidateProperties] = useState<AuthorityProperty[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -141,6 +123,38 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
       updateClientPageMetadata(generateAuthorityPropertyMetadata(property, baseUrl));
     }
   }, [property]);
+
+  useEffect(() => {
+    let active = true;
+    getAuthorityProperties({ per_page: 100 })
+      .then((res) => {
+        if (active && res?.success && Array.isArray(res.properties)) {
+          setCandidateProperties(res.properties);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const relatedProperties = useMemo(() => {
+    if (!property || candidateProperties.length === 0) return [];
+    return rankSimilarByBudgetLocationCity(
+      property,
+      candidateProperties,
+      (item) => ({
+        id: item.id,
+        price: item.reserve_price !== null && item.reserve_price !== undefined ? Number(item.reserve_price) : 0,
+        locality: item.scheme_name || item.address || '',
+        address: item.address || '',
+        city: item.city_name || item.authority?.city || '',
+        state: item.state_name || item.authority?.state || '',
+        category: item.property_type || '',
+      }),
+      3
+    );
+  }, [property, candidateProperties]);
 
   const validImages = (property?.images || []).filter(
     (img) => Boolean(img.image_url) && !failedImageIds[img.id]
@@ -262,11 +276,7 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
 
   // B. Property Information
   const propertyInfoRows: { label: string; value: string }[] = [
-    { label: 'Listing ID', value: String(property.id) },
     property.title ? { label: 'Property Title', value: property.title } : null,
-    property.property_code ? { label: 'Property Code', value: property.property_code } : null,
-    property.property_type ? { label: 'Property Type', value: property.property_type } : null,
-    property.property_sub_type ? { label: 'Property Sub Type', value: property.property_sub_type } : null,
     property.listing_source ? { label: 'Listing Source', value: property.listing_source } : null,
     property.scheme_name ? { label: 'Scheme Name', value: property.scheme_name } : null,
     statusInfo.label ? { label: 'Property Status', value: statusInfo.label } : null,
@@ -292,8 +302,11 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
 
   // E. Financial Details
   const hasReservePrice = property.reserve_price !== null && property.reserve_price !== undefined;
-  const hasEmdAmount = property.emd_amount !== null && property.emd_amount !== undefined;
-  const emdSubmissionFormatted = formatFullDateTime(property.emd_submission_at);
+  const hasEmdAmount =
+    property.emd_amount !== null &&
+    property.emd_amount !== undefined &&
+    Number(property.emd_amount) > 0;
+  const emdDeadlineLabel = formatAuthorityDateTime(property.emd_submission_at);
   const financialRows: { label: string; value: string; isCurrency?: boolean }[] = [
     property.reserve_price_basis
       ? { label: 'Reserve Price Basis', value: property.reserve_price_basis }
@@ -302,20 +315,17 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
       ? { label: 'Reserve Price', value: formatINR(property.reserve_price!), isCurrency: true }
       : null,
     hasEmdAmount
-      ? { label: 'EMD Amount', value: formatINR(property.emd_amount!), isCurrency: true }
-      : null,
-    emdSubmissionFormatted
-      ? { label: 'EMD Submission Date', value: emdSubmissionFormatted }
+      ? { label: 'EMD Amount', value: formatINR(Number(property.emd_amount)), isCurrency: true }
       : null,
   ].filter(Boolean) as { label: string; value: string; isCurrency?: boolean }[];
 
   // F. Auction Information
-  const auctionStartFormatted = formatFullDateTime(property.auction_start_at);
-  const auctionEndFormatted = formatFullDateTime(property.auction_end_at);
+  const auctionStartLabel = formatAuthorityDateTime(property.auction_start_at);
+  const auctionEndLabel = formatAuthorityDateTime(property.auction_end_at);
   const auctionRows: { label: string; value: string }[] = [
-    auctionStartFormatted ? { label: 'Auction Start Date', value: auctionStartFormatted } : null,
-    auctionEndFormatted ? { label: 'Auction End Date', value: auctionEndFormatted } : null,
-    property.auction_platform ? { label: 'Auction Platform', value: property.auction_platform } : null,
+    auctionStartLabel ? { label: 'Auction Start Date', value: auctionStartLabel } : null,
+    auctionEndLabel ? { label: 'Auction End Date', value: auctionEndLabel } : null,
+    emdDeadlineLabel ? { label: 'EMD Last Date', value: emdDeadlineLabel } : null,
     property.seller_type ? { label: 'Seller Type', value: property.seller_type } : null,
     property.seller_name ? { label: 'Seller Name', value: property.seller_name } : null,
     property.inspection_details ? { label: 'Inspection Details', value: property.inspection_details } : null,
@@ -429,13 +439,7 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                     </span>
                   </button>
                 )}
-                {auth?.name && (property.property_type || property.property_sub_type || statusInfo.label) && (
-                  <span aria-hidden="true">·</span>
-                )}
-                {property.property_type && <span>{property.property_type}</span>}
-                {property.property_type && property.property_sub_type && <span aria-hidden="true">/</span>}
-                {property.property_sub_type && <span>{property.property_sub_type}</span>}
-                {(property.property_type || property.property_sub_type) && statusInfo.label && (
+                {auth?.name && statusInfo.label && (
                   <span aria-hidden="true">·</span>
                 )}
                 {statusInfo.label && (
@@ -443,9 +447,15 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                     Status: {statusInfo.label}
                   </span>
                 )}
-                <span className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-xs font-mono font-bold flex items-center gap-1.5">
-                  <span>Listing ID: {property.id}</span>
-                </span>
+                {auctionStartLabel && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 font-mono font-bold text-[#142533]">
+                      <Calendar className="w-3.5 h-3.5 text-[#D89B30]" />
+                      <span>Auction: {auctionStartLabel}</span>
+                    </span>
+                  </>
+                )}
               </div>
 
               {/* Property Title */}
@@ -455,28 +465,22 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                 </h1>
               )}
 
-              {/* Code, Scheme & Location Quick Meta */}
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-slate-600 pt-1">
-                <span className="font-mono text-slate-700">
-                  Listing ID: <strong className="text-[#142533]">{property.id}</strong>
-                </span>
-                {property.property_code && (
-                  <span className="font-mono text-slate-700">
-                    Property Code: <strong className="text-[#142533]">{property.property_code}</strong>
-                  </span>
-                )}
-                {property.scheme_name && (
-                  <span>
-                    Scheme: <strong className="text-[#142533]">{property.scheme_name}</strong>
-                  </span>
-                )}
-                {(property.city_name || property.state_name) && (
-                  <span className="inline-flex items-center gap-1.5 text-slate-700">
-                    <MapPin className="w-4 h-4 text-[#D89B30] shrink-0" />
-                    <span>{[property.city_name, property.state_name].filter(Boolean).join(', ')}</span>
-                  </span>
-                )}
-              </div>
+              {/* Scheme & Location Quick Meta */}
+              {(property.scheme_name || property.city_name || property.state_name) && (
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-slate-600 pt-1">
+                  {property.scheme_name && (
+                    <span>
+                      Scheme: <strong className="text-[#142533]">{property.scheme_name}</strong>
+                    </span>
+                  )}
+                  {(property.city_name || property.state_name) && (
+                    <span className="inline-flex items-center gap-1.5 text-slate-700">
+                      <MapPin className="w-4 h-4 text-[#D89B30] shrink-0" />
+                      <span>{[property.city_name, property.state_name].filter(Boolean).join(', ')}</span>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Key Price Highlight & Direct Enquiry Action */}
@@ -492,16 +496,16 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                 </div>
               )}
               {hasEmdAmount && (
-                <div className={hasReservePrice ? 'pt-2 border-t border-slate-100' : ''}>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400 block">
+                <div className={hasReservePrice ? 'pt-2 border-t border-slate-100 flex items-center justify-between gap-3' : 'flex items-center justify-between gap-3'}>
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-[#9A6007] font-bold">
                     EMD Amount
                   </span>
-                  <span className="font-mono text-sm font-bold text-[#9A6007] tabular-nums">
-                    {formatINR(property.emd_amount!)}
+                  <span className="font-mono text-sm sm:text-base font-extrabold text-[#142533] tabular-nums">
+                    {formatINR(Number(property.emd_amount))}
                   </span>
                 </div>
               )}
-              <div className={hasReservePrice || hasEmdAmount ? 'pt-2 border-t border-slate-100' : ''}>
+              <div className={(hasReservePrice || hasEmdAmount) ? 'pt-2 border-t border-slate-100' : ''}>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -509,7 +513,7 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                     className="flex-1 py-2.5 px-4 rounded-xl bg-[#D89B30] hover:bg-[#C58920] text-[#142533] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
                   >
                     <Bell className="w-4 h-4" />
-                    <span>Enquire Now</span>
+                    <span>Express Interest &amp; Enquire</span>
                   </button>
 
                   <button
@@ -534,32 +538,43 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left 8 Columns: Gallery + Sections B, C, D, E, F, H, I, J */}
           <div className="lg:col-span-8 space-y-8">
-            {/* G. Property Images Gallery */}
+            {/* G. Property Images Gallery - Only company logo watermark on photo */}
             <section aria-label="Property Images" className="space-y-3">
               <div className="relative rounded-3xl overflow-hidden bg-[#142533] aspect-16/10 border border-[#E2DDD2] shadow-sm group">
                 {currentImage ? (
-                  <>
-                    <img
-                      src={currentImage.image_url}
-                      alt={currentImage.alt_text || property.title || 'Property Photograph'}
-                      referrerPolicy="no-referrer"
-                      onClick={() => setLightboxOpen(true)}
-                      onError={() =>
-                        setFailedImageIds((prev) => ({ ...prev, [currentImage.id]: true }))
-                      }
-                      className="w-full h-full object-cover cursor-zoom-in transition-transform duration-500 group-hover:scale-102"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/15 pointer-events-none" />
-                    <PropertyWatermark variant="corner" position="top-right" size="md" />
+                  <img
+                    src={currentImage.image_url}
+                    alt={currentImage.alt_text || property.title || 'Property Photograph'}
+                    referrerPolicy="no-referrer"
+                    onClick={() => setLightboxOpen(true)}
+                    onError={() =>
+                      setFailedImageIds((prev) => ({ ...prev, [currentImage.id]: true }))
+                    }
+                    className="w-full h-full object-cover cursor-zoom-in transition-transform duration-500 group-hover:scale-102"
+                  />
+                ) : (
+                  <img
+                    src={getPropertyFallbackImage(property.property_type || 'Institutional')}
+                    alt={property.title || 'Authority Property'}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
+                  />
+                )}
+                <PropertyWatermark variant="corner" position="top-right" size="md" />
+              </div>
 
-                    {/* Top Left Image Count */}
-                    <div className="absolute top-4 left-4 flex items-center gap-2 pointer-events-none">
-                      <span className="px-3 py-1.5 rounded-xl bg-[#142533]/90 backdrop-blur-xs text-white text-xs font-mono font-semibold border border-white/15 tabular-nums">
-                        Image {activeImageIndex + 1} of {validImages.length}
-                      </span>
-                    </div>
-
-                    {/* Prev / Next Controls if multiple images */}
+              {/* Gallery Controls & Caption Bar Below Image */}
+              {currentImage && (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white rounded-2xl p-3.5 sm:px-4 border border-[#E2DDD2] text-xs shadow-2xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FAF8F5] border border-[#E8E2D5] text-[#142533] font-mono font-semibold tabular-nums shrink-0">
+                      Image {activeImageIndex + 1} of {validImages.length}
+                    </span>
+                    <span className="text-slate-600 font-medium truncate">
+                      {currentImage.alt_text || property.title}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
                     {validImages.length > 1 && (
                       <>
                         <button
@@ -569,57 +584,34 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                               (prev) => (prev - 1 + validImages.length) % validImages.length
                             )
                           }
-                          className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/20 transition-colors cursor-pointer"
+                          className="w-8 h-8 rounded-lg bg-[#FAF8F5] hover:bg-[#FAF1DE] text-[#142533] flex items-center justify-center border border-[#E2DDD2] transition-colors cursor-pointer"
                           aria-label="Previous image"
                         >
-                          <ChevronLeft className="w-5 h-5" />
+                          <ChevronLeft className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() =>
                             setActiveImageIndex((prev) => (prev + 1) % validImages.length)
                           }
-                          className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center border border-white/20 transition-colors cursor-pointer"
+                          className="w-8 h-8 rounded-lg bg-[#FAF8F5] hover:bg-[#FAF1DE] text-[#142533] flex items-center justify-center border border-[#E2DDD2] transition-colors cursor-pointer"
                           aria-label="Next image"
                         >
-                          <ChevronRight className="w-5 h-5" />
+                          <ChevronRight className="w-4 h-4" />
                         </button>
                       </>
                     )}
-
-                    {/* Bottom Full-Screen Button */}
-                    <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-2">
-                      <span className="text-xs text-white/90 font-medium truncate drop-shadow-xs">
-                        {currentImage.alt_text || property.title}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setLightboxOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/75 hover:bg-[#142533] text-white text-xs font-semibold border border-white/20 backdrop-blur-xs transition-colors cursor-pointer shrink-0"
-                      >
-                        <Maximize2 className="w-3.5 h-3.5 text-[#D89B30]" />
-                        <span>View Full Screen</span>
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <img
-                      src={getPropertyFallbackImage(property.property_type || 'Institutional')}
-                      alt={property.title || 'Authority Property'}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-102"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/15 pointer-events-none" />
-                    <PropertyWatermark variant="corner" position="top-right" size="md" />
-                    <div className="absolute top-4 left-4 flex items-center gap-2 pointer-events-none">
-                      <span className="px-3 py-1.5 rounded-xl bg-[#142533]/90 backdrop-blur-xs text-amber-300 text-xs font-mono font-semibold border border-white/15">
-                        Representative Photo
-                      </span>
-                    </div>
-                  </>
-                )}
-              </div>
+                    <button
+                      type="button"
+                      onClick={() => setLightboxOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#142533] hover:bg-[#203545] text-white text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5 text-[#D89B30]" />
+                      <span>View Full Screen</span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Thumbnail Strip when > 1 image */}
               {validImages.length > 1 && (
@@ -805,7 +797,7 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                 {auctionRows.length > 0 && (
                   <section className="bg-white rounded-3xl border border-[#E2DDD2] p-6 space-y-4 shadow-2xs">
                     <div className="border-b border-[#F1EFEA] pb-3 flex items-center gap-2">
-                      <Calendar className="w-5 h-5 text-[#D89B30] shrink-0" />
+                      <Landmark className="w-5 h-5 text-[#D89B30] shrink-0" />
                       <h2 className="font-serif text-lg sm:text-xl font-bold text-[#142533]">
                         Auction Information
                       </h2>
@@ -1081,7 +1073,7 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                 </h3>
               </div>
 
-              {(hasReservePrice || hasEmdAmount || auctionStartFormatted || auctionEndFormatted) && (
+              {(hasReservePrice || hasEmdAmount || emdDeadlineLabel || auctionStartLabel || auctionEndLabel) && (
                 <div className="space-y-2 text-xs border-b border-white/10 pb-4">
                   {hasReservePrice && (
                     <div className="flex items-center justify-between gap-2">
@@ -1094,24 +1086,32 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                   {hasEmdAmount && (
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-300">EMD Amount:</span>
-                      <span className="font-mono font-bold text-[#D89B30] tabular-nums">
-                        {formatINR(property.emd_amount!)}
+                      <span className="font-mono font-bold text-[#D89B30] tabular-nums text-sm">
+                        {formatINR(Number(property.emd_amount))}
                       </span>
                     </div>
                   )}
-                  {auctionStartFormatted && (
+                  {emdDeadlineLabel && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-300">EMD Last Date:</span>
+                      <span className="font-mono font-semibold text-white tabular-nums">
+                        {emdDeadlineLabel}
+                      </span>
+                    </div>
+                  )}
+                  {auctionStartLabel && (
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-300">Auction Start:</span>
-                      <span className="font-mono text-white tabular-nums text-[11px]">
-                        {auctionStartFormatted}
+                      <span className="font-mono font-semibold text-white tabular-nums">
+                        {auctionStartLabel}
                       </span>
                     </div>
                   )}
-                  {auctionEndFormatted && (
+                  {auctionEndLabel && (
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-300">Auction End:</span>
-                      <span className="font-mono text-white tabular-nums text-[11px]">
-                        {auctionEndFormatted}
+                      <span className="font-mono font-semibold text-white tabular-nums">
+                        {auctionEndLabel}
                       </span>
                     </div>
                   )}
@@ -1125,7 +1125,7 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                   className="w-full py-3 px-4 rounded-xl bg-[#D89B30] hover:bg-[#C58920] text-[#142533] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Bell className="w-4 h-4" />
-                  <span>Enquire About This Property</span>
+                  <span>Express Interest &amp; Enquire</span>
                 </button>
 
                 <button
@@ -1143,16 +1143,14 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                     className="w-full py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
                   >
                     <Phone className="w-4 h-4 text-[#D89B30]" />
-                    <span className="font-mono">{settings.primary_phone}</span>
+                    <span>Advisory Desk: <span className="font-mono">{settings.primary_phone}</span></span>
                   </a>
                 )}
 
                 {cleanWhatsapp && (
                   <a
                     href={`https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
-                      `Hello, I am interested in Authority Property: ${property.title} (Listing ID: ${property.id}${
-                        property.property_code ? `, Code: ${property.property_code}` : ''
-                      })`
+                      `Hello, I am interested in Authority Property: ${property.title}`
                     )}`}
                     target="_blank"
                     rel="noreferrer"
@@ -1166,6 +1164,50 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
             </section>
           </div>
         </div>
+
+        {/* Similar Authority Properties Ranked by Budget -> Location -> City */}
+        {relatedProperties.length > 0 && (
+          <section className="mt-12 pt-10 border-t border-[#E8E2D5] space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#9A6007] block">
+                  EXPLORE COMPARABLE OPPORTUNITIES
+                </span>
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#142533]">
+                  Similar Authority Properties
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onBack}
+                className="text-xs sm:text-sm font-semibold text-[#D89B30] hover:text-[#9A6007] flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+              >
+                <span>View All Authority Properties</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {relatedProperties.map((rel) => (
+                <AuthorityPropertyCard
+                  key={rel.id}
+                  property={rel}
+                  onViewDetails={(selected) => {
+                    if (onSelectProperty) {
+                      onSelectProperty(selected);
+                    } else {
+                      setProperty(selected);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  onEnquire={(selected) => openAuthorityEnquiryModal(selected)}
+                  onSelectAuthority={onSelectAuthority}
+                  onShare={(selected) => openShareModal(null, false, undefined, selected)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
 
       {/* Full-Screen Image Lightbox Modal */}

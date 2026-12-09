@@ -3414,7 +3414,10 @@ export const DEFAULT_AUTHORITY_PAGINATION: AuthorityPropertyPagination = {
   to: null,
 };
 
-export function resolveAuthorityMediaUrl(rawUrlOrPath?: string | null): string {
+const FALLBACK_AUTHORITY_BACKEND_URL = 'https://auction-admin.springstrdg.com';
+const FALLBACK_AUTHORITY_API_BASE_URL = `${FALLBACK_AUTHORITY_BACKEND_URL}/api/v1`;
+
+export function resolveAuthorityMediaUrl(rawUrlOrPath?: string | null, baseOrigin?: string): string {
   if (!rawUrlOrPath || typeof rawUrlOrPath !== 'string') return '';
   const trimmed = rawUrlOrPath.trim();
   if (!trimmed) return '';
@@ -3422,11 +3425,12 @@ export function resolveAuthorityMediaUrl(rawUrlOrPath?: string | null): string {
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:')) {
     return trimmed;
   }
+  const cleanOrigin = (baseOrigin || BACKEND_URL).replace(/\/+$/, '');
   const clean = trimmed.replace(/^\/+/, '');
   if (clean.startsWith('storage/')) {
-    return `${BACKEND_URL.replace(/\/+$/, '')}/${clean}`;
+    return `${cleanOrigin}/${clean}`;
   }
-  return `${BACKEND_URL.replace(/\/+$/, '')}/storage/${clean}`;
+  return `${cleanOrigin}/storage/${clean}`;
 }
 
 export function stripHtmlToText(rawHtml?: string | null): string {
@@ -3446,7 +3450,7 @@ export function stripHtmlToText(rawHtml?: string | null): string {
     .trim();
 }
 
-export function normalizeAuthorityInfo(raw: any): AuthorityInfo | null {
+export function normalizeAuthorityInfo(raw: any, mediaOrigin?: string): AuthorityInfo | null {
   if (!raw || typeof raw !== 'object' || !raw.id) return null;
 
   const stateStr =
@@ -3470,7 +3474,7 @@ export function normalizeAuthorityInfo(raw: any): AuthorityInfo | null {
       raw.description && String(raw.description).trim()
         ? stripBankerContactDetails(stripHtmlToText(String(raw.description)))
         : null,
-    logo: raw.logo ? resolveAuthorityMediaUrl(String(raw.logo)) : null,
+    logo: raw.logo ? resolveAuthorityMediaUrl(String(raw.logo), mediaOrigin) : null,
     is_active:
       raw.is_active === undefined || raw.is_active === null
         ? true
@@ -3488,9 +3492,9 @@ export function isRecordPublished(raw: any): boolean {
   return s === '1' || s === 'true' || s === 'yes' || s === 'published';
 }
 
-export function normalizeAuthorityProperty(raw: any): AuthorityProperty {
+export function normalizeAuthorityProperty(raw: any, mediaOrigin?: string): AuthorityProperty {
   const id = Number(raw?.id || 0);
-  const authority = normalizeAuthorityInfo(raw?.authority);
+  const authority = normalizeAuthorityInfo(raw?.authority, mediaOrigin);
   const authorityId =
     raw?.authority_id !== undefined && raw?.authority_id !== null
       ? Number(raw.authority_id)
@@ -3554,7 +3558,7 @@ export function normalizeAuthorityProperty(raw: any): AuthorityProperty {
   const rawImages = Array.isArray(raw?.images) ? raw.images : [];
   const images: AuthorityPropertyImage[] = rawImages
     .map((img: any, idx: number) => {
-      const resolved = resolveAuthorityMediaUrl(img?.image_url || img?.image_path);
+      const resolved = resolveAuthorityMediaUrl(img?.image_url || img?.image_path, mediaOrigin);
       return {
         id: Number(img?.id || idx + 1),
         image_path: parseOptionalString(img?.image_path),
@@ -3571,7 +3575,7 @@ export function normalizeAuthorityProperty(raw: any): AuthorityProperty {
     });
 
   // Primary image from API (use primary_image directly, or primary from images array)
-  const rawPrimary = resolveAuthorityMediaUrl(raw?.primary_image);
+  const rawPrimary = resolveAuthorityMediaUrl(raw?.primary_image, mediaOrigin);
   const primaryImage = rawPrimary || (images.length > 0 ? images[0].image_url : null);
 
   // If primary_image exists in backend but wasn't in images[], include it so detail gallery shows it
@@ -3593,7 +3597,7 @@ export function normalizeAuthorityProperty(raw: any): AuthorityProperty {
       if (doc.visibility && String(doc.visibility).toLowerCase().trim() !== 'public') {
         return false;
       }
-      const fileUrl = resolveAuthorityMediaUrl(doc.file_url || doc.file_path);
+      const fileUrl = resolveAuthorityMediaUrl(doc.file_url || doc.file_path, mediaOrigin);
       return Boolean(fileUrl);
     })
     .map((doc: any, idx: number) => ({
@@ -3601,7 +3605,7 @@ export function normalizeAuthorityProperty(raw: any): AuthorityProperty {
       title: parseOptionalString(doc.title || doc.document_name) || `Document ${idx + 1}`,
       document_type: parseOptionalString(doc.document_type),
       file_path: parseOptionalString(doc.file_path),
-      file_url: resolveAuthorityMediaUrl(doc.file_url || doc.file_path),
+      file_url: resolveAuthorityMediaUrl(doc.file_url || doc.file_path, mediaOrigin),
       visibility: parseOptionalString(doc.visibility) || 'public',
     }));
 
@@ -3817,6 +3821,12 @@ function isDefaultUnfilteredAuthorityQuery(params?: AuthorityPropertyFilterParam
   return isDefaultSort && isFirstPage;
 }
 
+async function requestAuthorityFallbackJson<T>(endpoint: string): Promise<ApiResponse<T>> {
+  const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = `${FALLBACK_AUTHORITY_API_BASE_URL}${normalizedEndpoint}`;
+  return fetchAndCacheGet<T>(url, { method: 'GET' });
+}
+
 async function fetchBaseAuthorityCatalog(): Promise<{
   success: boolean;
   properties: AuthorityProperty[];
@@ -3848,8 +3858,32 @@ async function fetchBaseAuthorityCatalog(): Promise<{
 
   inflightAuthorityBasePromise = (async () => {
     try {
-      const res = await requestJson<any>('/authority-properties?per_page=100&page=1', { method: 'GET' });
-      if (!res.success) {
+      const endpoint = '/authority-properties?per_page=100&page=1';
+      let res = await requestJson<any>(endpoint, { method: 'GET' });
+      let mediaOrigin: string | undefined;
+
+      let payload = res.success ? (res.raw?.data ?? res.data) : null;
+      let extracted = payload
+        ? extractLaravelPagination(payload, 100, 1)
+        : { items: [], pagination: { ...DEFAULT_AUTHORITY_PAGINATION, per_page: 100, current_page: 1 } };
+      let publishedProperties = extracted.items
+        .filter(isRecordPublished)
+        .map((item) => normalizeAuthorityProperty(item, mediaOrigin));
+
+      if (publishedProperties.length === 0) {
+        const fbRes = await requestAuthorityFallbackJson<any>(endpoint);
+        if (fbRes.success) {
+          mediaOrigin = FALLBACK_AUTHORITY_BACKEND_URL;
+          payload = fbRes.raw?.data ?? fbRes.data;
+          extracted = extractLaravelPagination(payload, 100, 1);
+          publishedProperties = extracted.items
+            .filter(isRecordPublished)
+            .map((item) => normalizeAuthorityProperty(item, mediaOrigin));
+          res = fbRes;
+        }
+      }
+
+      if (!res.success && publishedProperties.length === 0) {
         return {
           success: false,
           properties: [],
@@ -3858,10 +3892,7 @@ async function fetchBaseAuthorityCatalog(): Promise<{
         };
       }
 
-      const payload = res.raw?.data ?? res.data;
-      const { items, pagination } = extractLaravelPagination(payload, 100, 1);
-      const publishedProperties = items.filter(isRecordPublished).map(normalizeAuthorityProperty);
-      const total = pagination.total || publishedProperties.length;
+      const total = extracted.pagination.total || publishedProperties.length;
 
       cachedAuthorityBaseCatalog = {
         properties: publishedProperties,
@@ -3872,7 +3903,7 @@ async function fetchBaseAuthorityCatalog(): Promise<{
       return {
         success: true,
         properties: publishedProperties,
-        pagination: { ...pagination, total },
+        pagination: { ...extracted.pagination, total },
         message: res.message,
       };
     } finally {
@@ -3921,9 +3952,40 @@ export async function getAuthorityProperties(
 
   const query = buildAuthorityPropertiesQuery(params);
   const endpoint = `/authority-properties${query ? `?${query}` : ''}`;
-  const res = await requestJson<any>(endpoint, { method: 'GET' });
+  let res = await requestJson<any>(endpoint, { method: 'GET' });
+  let mediaOrigin: string | undefined;
 
-  if (!res.success) {
+  let payload = res.success ? (res.raw?.data ?? res.data) : null;
+  let extracted = payload
+    ? extractLaravelPagination(payload, requestedPerPage, params?.page || 1)
+    : {
+        items: [],
+        pagination: {
+          ...DEFAULT_AUTHORITY_PAGINATION,
+          per_page: requestedPerPage,
+          current_page: params?.page || 1,
+        },
+      };
+
+  let publishedProperties = extracted.items
+    .filter(isRecordPublished)
+    .map((item) => normalizeAuthorityProperty(item, mediaOrigin));
+
+  // If primary server currently has 0 authority properties (or errored), fall back to legacy authority endpoint
+  if (!res.success || (publishedProperties.length === 0 && extracted.pagination.total === 0)) {
+    const fbRes = await requestAuthorityFallbackJson<any>(endpoint);
+    if (fbRes.success) {
+      mediaOrigin = FALLBACK_AUTHORITY_BACKEND_URL;
+      payload = fbRes.raw?.data ?? fbRes.data;
+      extracted = extractLaravelPagination(payload, requestedPerPage, params?.page || 1);
+      publishedProperties = extracted.items
+        .filter(isRecordPublished)
+        .map((item) => normalizeAuthorityProperty(item, mediaOrigin));
+      res = fbRes;
+    }
+  }
+
+  if (!res.success && publishedProperties.length === 0) {
     return {
       success: false,
       properties: [],
@@ -3936,21 +3998,10 @@ export async function getAuthorityProperties(
     };
   }
 
-  const payload = res.raw?.data ?? res.data;
-  const { items, pagination } = extractLaravelPagination(
-    payload,
-    requestedPerPage,
-    params?.page || 1
-  );
-
-  const publishedProperties = items
-    .filter(isRecordPublished)
-    .map(normalizeAuthorityProperty);
-
   return {
     success: true,
     properties: publishedProperties,
-    pagination,
+    pagination: extracted.pagination,
     message: res.message,
   };
 }
@@ -3968,7 +4019,19 @@ export async function getAuthorityPropertyById(
 }> {
   const extractedId = extractEntityId(id) || String(id).trim();
   const cleanId = encodeURIComponent(extractedId);
-  const res = await requestJson<any>(`/authority-properties/${cleanId}`, { method: 'GET' });
+  const endpoint = `/authority-properties/${cleanId}`;
+  let res = await requestJson<any>(endpoint, { method: 'GET' });
+  let mediaOrigin: string | undefined;
+
+  let raw = res.success ? (res.raw?.data ?? res.data) : null;
+  if (!res.success || !raw || typeof raw !== 'object' || !raw.id) {
+    const fbRes = await requestAuthorityFallbackJson<any>(endpoint);
+    if (fbRes.success) {
+      res = fbRes;
+      mediaOrigin = FALLBACK_AUTHORITY_BACKEND_URL;
+      raw = fbRes.raw?.data ?? fbRes.data;
+    }
+  }
 
   if (!res.success) {
     return {
@@ -3978,7 +4041,6 @@ export async function getAuthorityPropertyById(
     };
   }
 
-  const raw = res.raw?.data ?? res.data;
   if (!raw || typeof raw !== 'object' || !raw.id) {
     return {
       success: false,
@@ -3997,7 +4059,7 @@ export async function getAuthorityPropertyById(
 
   return {
     success: true,
-    property: normalizeAuthorityProperty(raw),
+    property: normalizeAuthorityProperty(raw, mediaOrigin),
     message: res.message,
   };
 }
@@ -4019,9 +4081,39 @@ export async function getAuthorityPropertiesByAuthority(
   const cleanAuthId = encodeURIComponent(String(authorityId).trim());
   const query = buildAuthorityPropertiesQuery(params);
   const endpoint = `/authority-properties/authority/${cleanAuthId}${query ? `?${query}` : ''}`;
-  const res = await requestJson<any>(endpoint, { method: 'GET' });
+  let res = await requestJson<any>(endpoint, { method: 'GET' });
+  let mediaOrigin: string | undefined;
 
-  if (!res.success) {
+  let payload = res.success ? (res.raw?.data ?? res.data) : null;
+  let extracted = payload
+    ? extractLaravelPagination(payload, params?.per_page || 12, params?.page || 1)
+    : {
+        items: [],
+        pagination: {
+          ...DEFAULT_AUTHORITY_PAGINATION,
+          per_page: params?.per_page || 12,
+          current_page: params?.page || 1,
+        },
+      };
+
+  let publishedProperties = extracted.items
+    .filter(isRecordPublished)
+    .map((item) => normalizeAuthorityProperty(item, mediaOrigin));
+
+  if (!res.success || (publishedProperties.length === 0 && extracted.pagination.total === 0)) {
+    const fbRes = await requestAuthorityFallbackJson<any>(endpoint);
+    if (fbRes.success) {
+      mediaOrigin = FALLBACK_AUTHORITY_BACKEND_URL;
+      payload = fbRes.raw?.data ?? fbRes.data;
+      extracted = extractLaravelPagination(payload, params?.per_page || 12, params?.page || 1);
+      publishedProperties = extracted.items
+        .filter(isRecordPublished)
+        .map((item) => normalizeAuthorityProperty(item, mediaOrigin));
+      res = fbRes;
+    }
+  }
+
+  if (!res.success && publishedProperties.length === 0) {
     return {
       success: false,
       authority: null,
@@ -4035,26 +4127,15 @@ export async function getAuthorityPropertiesByAuthority(
     };
   }
 
-  const payload = res.raw?.data ?? res.data;
-  const { items, pagination } = extractLaravelPagination(
-    payload,
-    params?.per_page || 12,
-    params?.page || 1
-  );
-
-  const publishedProperties = items
-    .filter(isRecordPublished)
-    .map(normalizeAuthorityProperty);
-
   const authority =
-    normalizeAuthorityInfo(res.raw?.authority) ||
+    normalizeAuthorityInfo(res.raw?.authority, mediaOrigin) ||
     (publishedProperties.length > 0 ? publishedProperties[0].authority ?? null : null);
 
   return {
     success: true,
     authority,
     properties: publishedProperties,
-    pagination,
+    pagination: extracted.pagination,
     message: res.message,
   };
 }

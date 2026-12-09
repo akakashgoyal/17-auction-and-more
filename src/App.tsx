@@ -540,6 +540,7 @@ export default function App() {
                 }
               }}
               onSelectAuthority={handleSelectAuthority}
+              onSelectProperty={(prop) => handleSelectAuthorityProperty(prop, authorityBackPage)}
               onNavigate={handleNavigate}
             />
           )}
@@ -562,6 +563,7 @@ export default function App() {
           <AuctionAssetDetailPage
             assetId={selectedAuctionId || selectedAuctionAsset?.id || 1}
             initialAsset={selectedAuctionAsset}
+            onSelectAsset={handleSelectAuction}
             onNavigate={handleNavigate}
             onBack={() => {
               if (selectedAuctionAsset?.category === 'Scrap') {

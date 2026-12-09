@@ -64,12 +64,12 @@ export const BankLogosSection: React.FC = () => {
               : 'Empaneled Bank';
 
             const cardContent = (
-              <div className="h-20 sm:h-24 w-44 sm:w-52 px-4 sm:px-5 py-3 rounded-xl bg-slate-50/90 hover:bg-white border border-slate-200/80 hover:border-[#D89B30]/60 hover:shadow-md transition-all duration-300 flex items-center justify-center group/card relative shrink-0">
+              <div className="h-20 sm:h-24 w-44 sm:w-52 p-0 rounded-xl bg-white border border-slate-200/80 hover:border-[#D89B30]/60 hover:shadow-md transition-all duration-300 flex items-center justify-center group/card relative shrink-0 overflow-hidden">
                 <img
                   src={bank.logo!}
                   alt={`${displayName} Logo`}
                   onError={() => handleImageError(bank.id)}
-                  className="max-h-12 sm:max-h-14 max-w-[90%] object-contain transition-transform duration-300 group-hover/card:scale-105"
+                  className="w-full h-full object-contain transition-transform duration-300 group-hover/card:scale-105"
                   loading="lazy"
                 />
                 {bank.website_url && (

@@ -1,37 +1,40 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AuctionAsset } from '../../types';
-import { getAuctionAssetById } from '../../services/api';
+import { getAuctionAssetById, getAuctionAssets } from '../../services/api';
 import { formatINR } from '../../utils/storage';
 import { PageRoute } from '../Navbar';
-import { getShareableUrl, OFFICIAL_SITE_URL } from '../../utils/routes';
+import { OFFICIAL_SITE_URL } from '../../utils/routes';
 import { useApi } from '../../context/ApiContext';
 import { getPropertyFallbackImage } from '../../data/fallbackImages';
 import { PropertyWatermark } from '../PropertyWatermark';
+import { AuctionAssetCard } from '../AuctionAssetCard';
+import { rankSimilarByBudgetLocationCity } from '../../utils/similarPropertyUtils';
 import {
   generateAuctionAssetMetadata,
   updateClientPageMetadata,
 } from '../../utils/propertyMetadata';
+import { resolveMatchedBankByFields } from '../../utils/bankUtils';
 import {
   MapPin,
-  Calendar,
-  Building2,
   Download,
   Share2,
   ArrowLeft,
+  ArrowRight,
   ShieldCheck,
   Phone,
-  Recycle,
-  Cog,
   FileText,
   AlertCircle,
   Bell,
   MessageSquare,
+  Calendar,
+  Building2,
 } from 'lucide-react';
 
 interface AuctionAssetDetailPageProps {
   assetId: number | string;
   initialAsset?: AuctionAsset | null;
   onNavigate?: (page: PageRoute, customUrl?: string) => void;
+  onSelectAsset?: (asset: AuctionAsset) => void;
   onBack?: () => void;
 }
 
@@ -39,17 +42,21 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
   assetId,
   initialAsset,
   onNavigate,
+  onSelectAsset,
   onBack,
 }) => {
-  const { openAuctionAssetEnquiryModal, openShareModal, settings } = useApi();
+  const { openAuctionAssetEnquiryModal, openShareModal, settings, banks } = useApi();
   const [asset, setAsset] = useState<AuctionAsset | null>(initialAsset || null);
+  const [candidateAssets, setCandidateAssets] = useState<AuctionAsset[]>([]);
   const [loading, setLoading] = useState<boolean>(!initialAsset);
   const [error, setError] = useState<string | null>(null);
   const [imageError, setImageError] = useState(false);
+  const [bankLogoFailed, setBankLogoFailed] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     setImageError(false);
+    setBankLogoFailed(false);
     const fetchDetail = async () => {
       try {
         setLoading(true);
@@ -88,6 +95,39 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
       updateClientPageMetadata(generateAuctionAssetMetadata(asset, baseUrl));
     }
   }, [asset]);
+
+  useEffect(() => {
+    let active = true;
+    const cat = asset?.category;
+    getAuctionAssets({ category: cat || undefined, per_page: 100 })
+      .then((res) => {
+        if (active && res?.success && Array.isArray(res.data)) {
+          setCandidateAssets(res.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [asset?.category]);
+
+  const relatedAssets = useMemo(() => {
+    if (!asset || candidateAssets.length === 0) return [];
+    return rankSimilarByBudgetLocationCity(
+      asset,
+      candidateAssets,
+      (item) => ({
+        id: item.id,
+        price: item.reserve_price !== null && item.reserve_price !== undefined ? Number(item.reserve_price) : 0,
+        locality: item.plant_address || item.complete_address || '',
+        address: item.complete_address || item.plant_address || '',
+        city: item.city,
+        state: item.state,
+        category: item.sub_type || item.category,
+      }),
+      3
+    );
+  }, [asset, candidateAssets]);
 
   if (loading) {
     return (
@@ -128,7 +168,22 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
   const hasRealImage = Boolean(!imageError && asset.asset_image && asset.asset_image.trim());
   const locationLabel = [asset.city, asset.state].filter(Boolean).join(', ');
   const hasReservePrice = asset.reserve_price !== null && asset.reserve_price !== undefined && Number(asset.reserve_price) > 0;
-  const hasEmdAmount = asset.emd_amount !== null && asset.emd_amount !== undefined && Number(asset.emd_amount) > 0;
+  const emdNum = asset.emd_amount !== null && asset.emd_amount !== undefined ? Number(asset.emd_amount) : NaN;
+  const hasEmd = !isNaN(emdNum) && emdNum > 0;
+  const formatAssetDate = (dateStr?: string | null) => {
+    if (!dateStr || !dateStr.trim()) return '';
+    const d = new Date(dateStr.trim().replace(' ', 'T'));
+    if (isNaN(d.getTime())) return dateStr.trim();
+    return d.toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+  const formattedAuctionDate = formatAssetDate(asset.auction_date);
+  const formattedEmdDate = formatAssetDate(asset.emd_submission_at || asset.emd_submission_date);
+  const matchedBankInfo = resolveMatchedBankByFields({ bankName: asset.bank_name }, banks);
+  const bankLogoUrl = !bankLogoFailed ? matchedBankInfo.logoUrl : null;
 
   const statusConfig = {
     active: {
@@ -149,17 +204,15 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
   };
 
   // Build dynamic specification rows strictly from non-empty backend fields
-  const specRows: Array<{ label: string; value: string; mono?: boolean }> = [
-    { label: 'Listing ID', value: String(asset.id), mono: true },
-  ];
-  if (asset.reference_no) {
-    specRows.push({ label: 'Reference Number', value: asset.reference_no, mono: true });
+  const specRows: Array<{ label: string; value: string; mono?: boolean }> = [];
+  if (hasEmd) {
+    specRows.push({ label: 'EMD Amount', value: formatINR(emdNum), mono: true });
   }
-  if (asset.category) {
-    specRows.push({ label: 'Category', value: asset.category });
+  if (formattedEmdDate) {
+    specRows.push({ label: 'EMD Last Date', value: formattedEmdDate, mono: true });
   }
-  if (asset.sub_type) {
-    specRows.push({ label: 'Sub Type', value: asset.sub_type });
+  if (formattedAuctionDate) {
+    specRows.push({ label: 'Auction Date', value: formattedAuctionDate, mono: true });
   }
   if (asset.bank_name) {
     specRows.push({ label: 'Bank / Institution', value: asset.bank_name });
@@ -172,9 +225,6 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
   }
   if (asset.listing_source) {
     specRows.push({ label: 'Listing Source', value: asset.listing_source });
-  }
-  if (asset.auction_platform) {
-    specRows.push({ label: 'Auction Platform', value: asset.auction_platform });
   }
   if (asset.possession_status) {
     specRows.push({ label: 'Possession Status', value: asset.possession_status });
@@ -197,16 +247,6 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
   }
   if (locationLabel) {
     specRows.push({ label: 'Location', value: locationLabel });
-  }
-  if (asset.emd_submission_date) {
-    specRows.push({
-      label: 'EMD Submission Date',
-      value: new Date(asset.emd_submission_date).toLocaleDateString('en-IN', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }),
-    });
   }
 
   return (
@@ -239,7 +279,7 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
               className="px-3.5 py-1.5 rounded-xl bg-[#D89B30] hover:bg-[#C58920] text-[#142533] text-xs font-bold transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
             >
               <Bell className="w-3.5 h-3.5" />
-              <span>Enquire Now</span>
+              <span>Express Interest &amp; Enquire</span>
             </button>
             <button
               type="button"
@@ -273,60 +313,56 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
                   onError={() => setImageError(true)}
                   className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
                 <PropertyWatermark variant="corner" position="top-right" size="md" />
+              </div>
 
-                <div className="absolute top-4 left-4 right-28 flex items-center gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-white bg-black/65 backdrop-blur-md px-3 py-1.5 rounded-xl">
-                    {isScrap ? (
-                      <Recycle className="w-3.5 h-3.5 text-[#D89B30]" />
-                    ) : (
-                      <Cog className="w-3.5 h-3.5 text-blue-400" />
-                    )}
-                    <span>{asset.category}</span>
-                    {asset.sub_type && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{asset.sub_type}</span>
-                      </>
-                    )}
-                  </div>
-
-                  {asset.status && (
-                    <span
-                      className={`px-3 py-1 rounded-xl text-xs font-bold border backdrop-blur-md ${statusConfig.textClass}`}
-                    >
-                      {statusConfig.label}
-                    </span>
-                  )}
-
-                  {!hasRealImage && (
-                    <span className="px-2.5 py-1 rounded-xl bg-[#142533]/90 backdrop-blur-md text-amber-300 text-[11px] font-mono font-bold border border-white/15">
-                      Representative Photo
-                    </span>
-                  )}
-                </div>
-
-                <div className="absolute bottom-4 left-4 right-4 text-white">
-                  <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                    <span className="inline-block px-2.5 py-0.5 rounded bg-[#142533]/90 border border-white/20 font-mono text-xs font-bold text-amber-300">
-                      Listing ID: {asset.id}
-                    </span>
-                    {asset.reference_no && (
-                      <span className="font-mono text-xs font-bold text-slate-200 tracking-wider">
-                        REF: {asset.reference_no}
+              {/* Status, Bank & Title Header Below Image */}
+              <div className="p-5 sm:p-6 bg-white space-y-3">
+                {(asset.status || asset.bank_name || bankLogoUrl) && (
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    {asset.status && (
+                      <span
+                        className={`px-3 py-1 rounded-lg text-xs font-bold border ${statusConfig.textClass}`}
+                      >
+                        {statusConfig.label}
                       </span>
                     )}
+                    {(asset.bank_name || bankLogoUrl) && (
+                      <div
+                        className={`flex items-center gap-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full shadow-2xs ${
+                          bankLogoUrl ? 'p-0 pr-3 overflow-hidden' : 'px-3 py-1.5'
+                        }`}
+                      >
+                        {bankLogoUrl ? (
+                          <span className="h-9 sm:h-10 w-16 sm:w-20 p-0 bg-white border-r border-[#EAE3D2] flex items-center justify-center shrink-0 overflow-hidden">
+                            <img
+                              src={bankLogoUrl}
+                              alt={`${asset.bank_name || 'Bank'} logo`}
+                              onError={() => setBankLogoFailed(true)}
+                              className="w-full h-full object-contain"
+                            />
+                          </span>
+                        ) : (
+                          <Building2 className="w-4 h-4 text-[#D89B30] shrink-0" />
+                        )}
+                        {asset.bank_name && (
+                          <span className="truncate font-bold text-[#142533] py-1.5">
+                            {asset.bank_name}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold font-serif text-white leading-tight">
-                    {asset.title}
-                  </h1>
-                </div>
+                )}
+
+                <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold font-serif text-[#142533] leading-tight">
+                  {asset.title}
+                </h1>
               </div>
 
               {/* Quick Summary Highlights Strip (only fields present in backend) */}
-              {(hasReservePrice || hasEmdAmount || asset.auction_date || locationLabel) && (
-                <div className="p-4 sm:p-6 bg-[#FAF8F5] border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-4">
+              {(hasReservePrice || hasEmd || formattedAuctionDate || locationLabel) && (
+                <div className="p-4 sm:p-6 bg-[#FAF8F5] border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {hasReservePrice && (
                     <div>
                       <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
@@ -341,40 +377,28 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
                     </div>
                   )}
 
-                  {hasEmdAmount && (
+                  {hasEmd && (
                     <div>
-                      <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+                      <div className="text-[10px] uppercase font-bold tracking-wider text-[#9A6007]">
                         EMD Amount
                       </div>
-                      <div className="text-base sm:text-lg font-bold text-slate-700 font-mono tabular-nums mt-0.5">
-                        {formatINR(Number(asset.emd_amount))}
+                      <div className="text-base sm:text-lg font-extrabold text-[#142533] font-mono tabular-nums mt-0.5">
+                        {formatINR(emdNum)}
                       </div>
-                      {asset.emd_submission_date && (
-                        <div className="text-[10px] text-slate-500">
-                          Due:{' '}
-                          {new Date(asset.emd_submission_date).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                          })}
-                        </div>
+                      {formattedEmdDate && (
+                        <div className="text-[10px] text-slate-500 font-mono">Last Date: {formattedEmdDate}</div>
                       )}
                     </div>
                   )}
 
-                  {asset.auction_date && (
+                  {formattedAuctionDate && (
                     <div>
                       <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
                         Auction Date
                       </div>
-                      <div className="text-sm sm:text-base font-bold text-[#142533] mt-0.5 flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5 text-[#D89B30]" />
-                        <span>
-                          {new Date(asset.auction_date).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
-                        </span>
+                      <div className="text-sm sm:text-base font-bold text-[#142533] font-mono mt-0.5 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                        <span>{formattedAuctionDate}</span>
                       </div>
                     </div>
                   )}
@@ -406,9 +430,6 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
                       Official asset and auction parameters as published
                     </p>
                   </div>
-                  <span className="font-mono text-xs text-slate-700 font-semibold bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">
-                    Listing ID: {asset.id}
-                  </span>
                 </div>
 
                 {specRows.length > 0 && (
@@ -526,7 +547,7 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
                     className="w-full py-3.5 px-4 rounded-xl bg-[#D89B30] hover:bg-[#C58920] text-[#142533] font-bold text-xs sm:text-sm transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Bell className="w-4 h-4" />
-                    <span>Enquire About This Asset</span>
+                    <span>Express Interest &amp; Enquire</span>
                   </button>
 
                   {settings.primary_phone && (
@@ -535,12 +556,12 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
                       className="w-full py-3 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs transition-all flex items-center justify-center gap-2"
                     >
                       <Phone className="w-4 h-4 text-[#D89B30]" />
-                      <span className="font-mono">{settings.primary_phone}</span>
+                      <span>Advisory Desk: <span className="font-mono">{settings.primary_phone}</span></span>
                     </a>
                   )}
 
                   <a
-                    href={`https://wa.me/${(settings.whatsapp_number || settings.primary_phone || '919899897647').replace(/[^0-9]/g, '')}?text=Hi%2C%20I%20am%20interested%20in%20Auction%20Asset%20(Listing%20ID%3A%20${asset.id})%20${encodeURIComponent(asset.reference_no ? `Ref: ${asset.reference_no} - ` : '')}${encodeURIComponent(asset.title)}`}
+                    href={`https://wa.me/${(settings.whatsapp_number || settings.primary_phone || '919899897647').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hi, I am interested in Auction Asset: ${asset.title}`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-all flex items-center justify-center gap-2"
@@ -559,11 +580,63 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
                 <span>Statutory Disclosure</span>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                Reserve prices, EMD amounts, and auction dates are displayed as published in the official public notice. Prospective bidders should inspect assets and verify terms prior to bidding.
+                Reserve prices and auction dates are displayed as published in the official public notice. Prospective bidders should inspect assets and verify terms prior to bidding.
               </p>
             </div>
           </div>
         </div>
+
+        {/* Similar Auction Assets Ranked by Budget -> Location -> City */}
+        {relatedAssets.length > 0 && (
+          <section className="mt-12 pt-10 border-t border-slate-200/80 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#9A6007] block">
+                  EXPLORE COMPARABLE OPPORTUNITIES
+                </span>
+                <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#142533]">
+                  Similar {isScrap ? 'Scrap' : 'Plant & Machinery'} Auctions
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (onBack) {
+                    onBack();
+                  } else if (onNavigate) {
+                    onNavigate(
+                      isScrap ? 'scrap-auctions' : 'plant-machinery-auctions',
+                      isScrap ? '/scrap-auctions' : '/plant-machinery-auctions'
+                    );
+                  }
+                }}
+                className="text-xs sm:text-sm font-semibold text-[#D89B30] hover:text-[#9A6007] flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+              >
+                <span>View All Listings</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {relatedAssets.map((rel) => (
+                <AuctionAssetCard
+                  key={rel.id}
+                  asset={rel}
+                  onViewDetails={(selected) => {
+                    if (onSelectAsset) {
+                      onSelectAsset(selected);
+                    } else {
+                      setAsset(selected);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  onEnquire={(selected) => openAuctionAssetEnquiryModal(selected)}
+                  onShare={(selected) => openShareModal(null, false, undefined, null, selected)}
+                />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

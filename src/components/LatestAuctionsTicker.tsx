@@ -58,24 +58,10 @@ export const LatestAuctionsTicker: React.FC<LatestAuctionsTickerProps> = ({
     const city = prop.location?.city?.trim() || prop.cityName?.trim();
     const state = prop.location?.state?.trim() || prop.stateName?.trim();
     const locationStr = city ? `${city}${state && state !== city ? `, ${state}` : ''}` : '';
-    const propType = prop.propertySubType?.trim() || prop.propertyType?.trim() || '';
     const priceStr = formatTickerPrice(prop.reservePrice);
 
-    let prefix = 'Latest Auction';
-    if (prop.featured) {
-      prefix = 'Special Auction';
-    } else if (prop.auctionCategory) {
-      prefix = `${prop.auctionCategory} Auction`;
-    }
-
-    let detailPart = '';
-    if (locationStr && propType) {
-      detailPart = `${propType} in ${locationStr}`;
-    } else if (locationStr) {
-      detailPart = `in ${locationStr}`;
-    } else if (propType) {
-      detailPart = propType;
-    }
+    const prefix = prop.featured ? 'Special Auction' : 'Latest Auction';
+    const detailPart = locationStr ? `in ${locationStr}` : '';
 
     return {
       prefix,

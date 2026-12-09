@@ -69,7 +69,6 @@ export const AuthorityPropertyEnquiryModal: React.FC<AuthorityPropertyEnquiryMod
   const locationText = [property.city_name, property.state_name].filter(Boolean).join(', ');
   const areaText = formatAreaValue(property.area, property.area_unit);
   const hasReservePrice = property.reserve_price !== null && property.reserve_price !== undefined;
-  const hasEmdAmount = property.emd_amount !== null && property.emd_amount !== undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,15 +152,6 @@ export const AuthorityPropertyEnquiryModal: React.FC<AuthorityPropertyEnquiryMod
               <span className="font-semibold uppercase tracking-wider text-[10px] text-[#D89B30]">
                 Authority Property Context
               </span>
-              <div className="flex items-center gap-1.5 font-mono text-[11px] bg-white px-2 py-0.5 rounded-md border border-[#E2E8F0] truncate max-w-[280px]">
-                <span>Listing ID: <strong className="text-[#142533]">{property.id}</strong></span>
-                {property.property_code && (
-                  <>
-                    <span className="text-slate-300">|</span>
-                    <span>Code: <strong className="text-[#142533]">{property.property_code}</strong></span>
-                  </>
-                )}
-              </div>
             </div>
 
             <div className="space-y-1">
@@ -189,24 +179,14 @@ export const AuthorityPropertyEnquiryModal: React.FC<AuthorityPropertyEnquiryMod
               </div>
             </div>
 
-            {(hasReservePrice || hasEmdAmount) && (
+            {hasReservePrice && (
               <div className="pt-2 border-t border-[#E5E0D5] flex flex-wrap items-center justify-between gap-2 text-xs">
-                {hasReservePrice && (
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-[#64748B]">Reserve Price:</span>
-                    <span className="font-bold text-[#142533] font-mono text-sm tabular-nums">
-                      {formatINR(property.reserve_price!)}
-                    </span>
-                  </div>
-                )}
-                {hasEmdAmount && (
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-[#64748B]">EMD:</span>
-                    <span className="font-bold text-[#9A6007] font-mono text-xs tabular-nums">
-                      {formatINR(property.emd_amount!)}
-                    </span>
-                  </div>
-                )}
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-[#64748B]">Reserve Price:</span>
+                  <span className="font-bold text-[#142533] font-mono text-sm tabular-nums">
+                    {formatINR(property.reserve_price!)}
+                  </span>
+                </div>
               </div>
             )}
           </div>

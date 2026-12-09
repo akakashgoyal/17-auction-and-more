@@ -6,13 +6,13 @@ import { getPropertyFallbackImage } from '../data/fallbackImages';
 import { useApi } from '../context/ApiContext';
 import {
   MapPin,
-  Calendar,
   Landmark,
   ArrowRight,
   Maximize2,
   Layers,
   Bell,
   Share2,
+  Calendar,
 } from 'lucide-react';
 
 export interface AuthorityPropertyCardProps {
@@ -106,15 +106,18 @@ export const AuthorityPropertyCard: React.FC<AuthorityPropertyCardProps> = ({
 
   const locationText = [property.city_name, property.state_name].filter(Boolean).join(', ');
   const areaText = formatAreaValue(property.area, property.area_unit);
+
+  const hasReservePrice = property.reserve_price !== null && property.reserve_price !== undefined;
+  const hasEmdAmount =
+    property.emd_amount !== null &&
+    property.emd_amount !== undefined &&
+    Number(property.emd_amount) > 0;
   const startDateText = formatAuthorityDateTime(property.auction_start_at);
   const endDateText = formatAuthorityDateTime(property.auction_end_at);
 
-  const hasReservePrice = property.reserve_price !== null && property.reserve_price !== undefined;
-  const hasEmdAmount = property.emd_amount !== null && property.emd_amount !== undefined;
-
   return (
     <article className="group bg-white rounded-2xl border border-[#E2E8F0] hover:border-[#D89B30]/60 hover:shadow-lg transition-all duration-200 flex flex-col overflow-hidden">
-      {/* Primary Property Image */}
+      {/* Primary Property Image - Only company logo watermark */}
       <div
         onClick={() => onViewDetails(property)}
         role="button"
@@ -137,79 +140,51 @@ export const AuthorityPropertyCard: React.FC<AuthorityPropertyCardProps> = ({
           decoding="async"
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent pointer-events-none" />
         <PropertyWatermark variant="corner" position="top-right" size="sm" />
-
-        {/* Top Left Status Indicator (only if status is present in backend) */}
-        {statusInfo.label && (
-          <div className="absolute top-3 left-3 z-10 pointer-events-none">
-            <span
-              className={`inline-block px-2.5 py-1 rounded-md text-[11px] font-semibold border backdrop-blur-xs shadow-2xs ${statusInfo.bgClass} ${statusInfo.textClass}`}
-            >
-              {statusInfo.label}
-            </span>
-          </div>
-        )}
-
-        {/* Bottom Overlay: Listing ID & Property Code */}
-        <div className="absolute bottom-3 left-3 right-3 z-10 pointer-events-none flex items-center justify-between gap-2">
-          <span className="inline-block px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-xs text-amber-300 font-mono text-[11px] font-semibold border border-white/15 truncate max-w-full">
-            Listing ID: {property.id}
-          </span>
-          {property.property_code && (
-            <span className="inline-block px-2 py-0.5 rounded-md bg-[#142533]/90 backdrop-blur-xs text-slate-200 font-mono text-[10px] font-medium border border-white/10 truncate max-w-[50%]">
-              Code: {property.property_code}
-            </span>
-          )}
-        </div>
       </div>
 
       {/* Card Body */}
       <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
         <div className="space-y-2.5">
-          {/* Authority Name & Short Name + Property Type / Sub-Type */}
-          {(property.authority?.name || property.property_type || property.property_sub_type) && (
-            <div className="flex items-center justify-between gap-2 text-xs text-[#64748B]">
-              {property.authority?.name ? (
-                onSelectAuthority && property.authority.id ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectAuthority(property.authority!.id);
-                    }}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#9A6007] hover:text-[#142533] transition-colors truncate cursor-pointer text-left"
-                    title={`View all properties from ${property.authority.name}`}
-                  >
-                    <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
-                    <span className="truncate">
-                      {property.authority.name}
-                      {property.authority.short_name ? ` (${property.authority.short_name})` : ''}
-                    </span>
-                  </button>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#9A6007] truncate">
-                    <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
-                    <span className="truncate">
-                      {property.authority.name}
-                      {property.authority.short_name ? ` (${property.authority.short_name})` : ''}
-                    </span>
-                  </span>
-                )
-              ) : (
-                <span />
-              )}
+          {/* Status Row */}
+          {statusInfo.label && (
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span
+                className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusInfo.bgClass} ${statusInfo.textClass}`}
+              >
+                {statusInfo.label}
+              </span>
+            </div>
+          )}
 
-              <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
-                {(property.property_type || property.property_sub_type) && (
-                  <span className="text-[11px] text-slate-500 font-medium font-sans truncate max-w-[120px] hidden sm:inline">
-                    {[property.property_type, property.property_sub_type].filter(Boolean).join(' · ')}
+          {/* Authority Name & Short Name */}
+          {property.authority?.name && (
+            <div className="flex items-center justify-between gap-2 text-xs text-[#64748B]">
+              {onSelectAuthority && property.authority.id ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAuthority(property.authority!.id);
+                  }}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#9A6007] hover:text-[#142533] transition-colors truncate cursor-pointer text-left"
+                  title={`View all properties from ${property.authority.name}`}
+                >
+                  <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                  <span className="truncate">
+                    {property.authority.name}
+                    {property.authority.short_name ? ` (${property.authority.short_name})` : ''}
                   </span>
-                )}
-                <span className="text-slate-500 font-medium">
-                  Listing ID: <strong className="text-[#142533] font-semibold">{property.id}</strong>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#9A6007] truncate">
+                  <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                  <span className="truncate">
+                    {property.authority.name}
+                    {property.authority.short_name ? ` (${property.authority.short_name})` : ''}
+                  </span>
                 </span>
-              </div>
+              )}
             </div>
           )}
 
@@ -257,29 +232,24 @@ export const AuthorityPropertyCard: React.FC<AuthorityPropertyCardProps> = ({
           {/* Financials: Reserve Price & EMD Amount (only rendered when present in backend) */}
           {(hasReservePrice || hasEmdAmount) && (
             <div className="pt-2.5 border-t border-[#F1EFEA]">
-              <div
-                className={`grid ${
-                  hasReservePrice && hasEmdAmount ? 'grid-cols-2' : 'grid-cols-1'
-                } gap-2`}
-              >
+              <div className={`grid gap-2 ${hasReservePrice && hasEmdAmount ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 {hasReservePrice && (
                   <div className="bg-[#F8F9FA] rounded-xl p-2.5 border border-[#E2E8F0]/70">
                     <span className="text-[10px] uppercase tracking-wider font-semibold text-[#64748B] block">
                       Reserve Price
                     </span>
-                    <span className="text-sm sm:text-base font-extrabold text-[#142533] font-mono tabular-nums mt-0.5 block">
+                    <span className="text-sm sm:text-base font-extrabold text-[#142533] font-mono tabular-nums mt-0.5 block truncate">
                       {formatINR(property.reserve_price!)}
                     </span>
                   </div>
                 )}
-
                 {hasEmdAmount && (
-                  <div className="bg-[#F8F9FA] rounded-xl p-2.5 border border-[#E2E8F0]/70">
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-[#64748B] block">
+                  <div className="bg-[#FAF8F5] rounded-xl p-2.5 border border-[#EAE3D2]">
+                    <span className="text-[10px] uppercase tracking-wider font-semibold text-[#9A6007] block">
                       EMD Amount
                     </span>
-                    <span className="text-sm sm:text-base font-bold text-[#142533] font-mono tabular-nums mt-0.5 block">
-                      {formatINR(property.emd_amount!)}
+                    <span className="text-sm sm:text-base font-extrabold text-[#142533] font-mono tabular-nums mt-0.5 block truncate">
+                      {formatINR(Number(property.emd_amount))}
                     </span>
                   </div>
                 )}
@@ -287,33 +257,27 @@ export const AuthorityPropertyCard: React.FC<AuthorityPropertyCardProps> = ({
             </div>
           )}
 
-          {/* Auction Start & End Dates (only rendered when present in backend) */}
+          {/* Auction Dates */}
           {(startDateText || endDateText) && (
-            <div className="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-xs space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 bg-[#FAF8F5] px-3 py-2 rounded-xl border border-[#EAE3D2]">
               {startDateText && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#64748B] flex items-center gap-1.5 font-medium">
-                    <Calendar className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
-                    <span>Auction Start:</span>
-                  </span>
-                  <span className="font-bold text-[#142533] font-mono text-[11px] tabular-nums">
-                    {startDateText}
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                  <span>
+                    Auction Date: <strong className="text-[#142533] font-mono">{startDateText}</strong>
                   </span>
                 </div>
               )}
               {endDateText && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#64748B] flex items-center gap-1.5 font-medium">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>Auction End:</span>
-                  </span>
-                  <span className="font-bold text-[#142533] font-mono text-[11px] tabular-nums">
-                    {endDateText}
+                <div className="flex items-center gap-1">
+                  <span>
+                    End: <strong className="text-[#142533] font-mono">{endDateText}</strong>
                   </span>
                 </div>
               )}
             </div>
           )}
+
         </div>
 
         {/* Enquire, View Details & Share Actions */}

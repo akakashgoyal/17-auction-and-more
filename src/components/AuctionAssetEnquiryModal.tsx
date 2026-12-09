@@ -75,10 +75,7 @@ export const AuctionAssetEnquiryModal: React.FC<AuctionAssetEnquiryModalProps> =
     asset.reserve_price !== null && asset.reserve_price !== undefined
       ? Number(asset.reserve_price)
       : NaN;
-  const emdNum =
-    asset.emd_amount !== null && asset.emd_amount !== undefined ? Number(asset.emd_amount) : NaN;
   const hasReserve = !isNaN(reserveNum) && reserveNum > 0;
-  const hasEmd = !isNaN(emdNum) && emdNum > 0;
   const hasQuantity =
     asset.quantity !== null &&
     asset.quantity !== undefined &&
@@ -172,17 +169,8 @@ export const AuctionAssetEnquiryModal: React.FC<AuctionAssetEnquiryModalProps> =
           <div className="bg-[#FAF8F5] rounded-2xl p-4 border border-[#E5E0D5] space-y-2.5">
             <div className="flex items-center justify-between gap-2 text-xs text-[#64748B] flex-wrap">
               <span className="font-semibold uppercase tracking-wider text-[10px] text-[#D89B30]">
-                {[asset.category, asset.sub_type].filter(Boolean).join(' · ') || 'Auction Asset'}
+                Auction Asset Context
               </span>
-              <div className="flex items-center gap-1.5 font-mono text-[11px] bg-white px-2 py-0.5 rounded-md border border-[#E2E8F0]">
-                <span>Listing ID: <strong className="text-[#142533]">{asset.id}</strong></span>
-                {asset.reference_no && (
-                  <>
-                    <span className="text-slate-300">|</span>
-                    <span>Ref: <strong className="text-[#142533]">{asset.reference_no}</strong></span>
-                  </>
-                )}
-              </div>
             </div>
 
             <div className="space-y-1">
@@ -217,24 +205,14 @@ export const AuctionAssetEnquiryModal: React.FC<AuctionAssetEnquiryModalProps> =
               </div>
             </div>
 
-            {(hasReserve || hasEmd) && (
+            {hasReserve && (
               <div className="pt-2 border-t border-[#E5E0D5] flex flex-wrap items-center justify-between gap-2 text-xs">
-                {hasReserve && (
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-[#64748B]">Reserve Price:</span>
-                    <span className="font-bold text-[#142533] font-mono text-sm tabular-nums">
-                      {formatINR(reserveNum)}
-                    </span>
-                  </div>
-                )}
-                {hasEmd && (
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-[#64748B]">EMD:</span>
-                    <span className="font-bold text-[#9A6007] font-mono text-xs tabular-nums">
-                      {formatINR(emdNum)}
-                    </span>
-                  </div>
-                )}
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-[#64748B]">Reserve Price:</span>
+                  <span className="font-bold text-[#142533] font-mono text-sm tabular-nums">
+                    {formatINR(reserveNum)}
+                  </span>
+                </div>
               </div>
             )}
           </div>

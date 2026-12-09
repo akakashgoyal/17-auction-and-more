@@ -399,75 +399,82 @@ export const HomePage: React.FC<HomePageProps> = ({
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                         referrerPolicy="no-referrer"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
 
-                      {/* Brand Logo Watermark - Non-overlapping subtle corner badge */}
+                      {/* Brand Logo Watermark only */}
                       <PropertyWatermark variant="corner" position="top-right" size="sm" className="pointer-events-none" />
+                    </div>
 
-                      {/* Top Floating Badges */}
-                      <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 pointer-events-none">
-                        <span className="px-3.5 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold font-mono flex items-center gap-1.5 shadow-md">
-                          <span className="w-2 h-2 rounded-full bg-white animate-ping" />
-                          <span>
-                            {heroProperty?.auctionDate
-                              ? `AUCTION: ${new Date(heroProperty.auctionDate).toLocaleDateString('en-GB', {
-                                  day: 'numeric',
-                                  month: 'short',
-                                })}`
-                              : 'LIVE AUCTION'}
+                    {/* Featured Asset Highlights Strip Below Image */}
+                    <div
+                      onClick={() => (heroProperty ? onSelectProperty(heroProperty) : onNavigate('property'))}
+                      className="bg-white p-3.5 sm:p-4 border-t border-slate-200 text-[#142533] space-y-2.5 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold font-mono flex items-center gap-1.5 shadow-2xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                          <span>LIVE AUCTION</span>
+                        </span>
+                        {heroProperty?.auctionDate && (
+                          <span className="text-slate-600 text-[11px] font-mono font-semibold">
+                            AUCTION:{' '}
+                            {(() => {
+                              const d = new Date(heroProperty.auctionDate);
+                              return isNaN(d.getTime())
+                                ? heroProperty.auctionDate
+                                : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                            })()}
                           </span>
-                        </span>
-                        <span className="px-3 py-1.5 rounded-full bg-white/95 text-[#9A6007] text-[11px] font-mono font-bold border border-slate-200/80 backdrop-blur-md shadow-xs truncate max-w-[180px]">
-                          {heroProperty?.auctionCategory ? `${heroProperty.auctionCategory} Auction` : heroProperty?.propertyType || 'Verified Auction'}
-                        </span>
+                        )}
                       </div>
 
-                      {/* Floating Asset Highlights Banner in Light Plate */}
-                      <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md rounded-2xl p-3.5 sm:p-4 border border-white/80 shadow-lg text-[#142533]">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-mono text-[#9A6007] font-bold block uppercase tracking-wider truncate">
-                              {heroProperty?.title || 'Featured Live Bank Auction Property'}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[11px] font-mono text-[#9A6007] font-bold block uppercase tracking-wider truncate">
+                            {heroProperty?.title || 'Featured Live Bank Auction Property'}
+                          </span>
+                          <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                            <span className="text-[#142533] font-bold text-xs sm:text-sm">
+                              Reserve: {formatHeroPrice(heroProperty?.reservePrice)}
                             </span>
-                            <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                              <span className="text-[#142533] font-bold text-xs sm:text-sm">
-                                Reserve: {formatHeroPrice(heroProperty?.reservePrice)}
+                            {heroProperty?.emdAmount && heroProperty.emdAmount > 0 && (
+                              <span className="text-[#9A6007] font-mono font-bold text-xs">
+                                EMD: {formatHeroPrice(heroProperty.emdAmount)}
                               </span>
-                              {heroProperty?.marketEstimate &&
-                                heroProperty.reservePrice &&
-                                heroProperty.marketEstimate > heroProperty.reservePrice && (
-                                  <span className="text-slate-400 text-xs line-through hidden sm:inline">
-                                    Market: {formatHeroPrice(heroProperty.marketEstimate)}
+                            )}
+                            {heroProperty?.marketEstimate &&
+                              heroProperty.reservePrice &&
+                              heroProperty.marketEstimate > heroProperty.reservePrice && (
+                                <span className="text-slate-400 text-xs line-through hidden sm:inline">
+                                  Market: {formatHeroPrice(heroProperty.marketEstimate)}
+                                </span>
+                              )}
+                            {(() => {
+                              const discount = calculateHeroDiscount(
+                                heroProperty?.marketEstimate,
+                                heroProperty?.reservePrice
+                              );
+                              if (discount) {
+                                return (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    Save {discount}%
                                   </span>
-                                )}
-                              {(() => {
-                                const discount = calculateHeroDiscount(
-                                  heroProperty?.marketEstimate,
-                                  heroProperty?.reservePrice
                                 );
-                                if (discount) {
-                                  return (
-                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                      Save {discount}%
-                                    </span>
-                                  );
-                                }
-                                return null;
-                              })()}
-                            </div>
+                              }
+                              return null;
+                            })()}
                           </div>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (heroProperty) onSelectProperty(heroProperty);
-                              else onNavigate('property');
-                            }}
-                            className="px-3.5 py-2 rounded-xl bg-[#D89B30] hover:bg-[#C58920] text-[#142533] text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
-                          >
-                            View Dossier
-                          </button>
                         </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (heroProperty) onSelectProperty(heroProperty);
+                            else onNavigate('property');
+                          }}
+                          className="px-3.5 py-2 rounded-xl bg-[#D89B30] hover:bg-[#C58920] text-[#142533] text-xs font-bold transition-all shadow-sm cursor-pointer shrink-0"
+                        >
+                          View Dossier
+                        </button>
                       </div>
                     </div>
 

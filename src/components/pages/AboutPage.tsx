@@ -290,7 +290,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({
               <div className="absolute -inset-3 bg-gradient-to-tr from-[#D89B30]/15 via-amber-200/20 to-transparent rounded-3xl blur-2xl pointer-events-none" />
 
               <div className="relative rounded-3xl bg-white border border-slate-200 shadow-xl overflow-hidden space-y-0">
-                {/* Dynamic Auction Asset Image / Corporate Architectural Image */}
+                {/* Dynamic Auction Asset Image - Only company logo watermark */}
                 <div className="relative aspect-4/3 w-full overflow-hidden bg-slate-100 group">
                   <img
                     src={
@@ -307,42 +307,31 @@ export const AboutPage: React.FC<AboutPageProps> = ({
                       if (target.src !== fb) target.src = fb;
                     }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
 
-                  {/* Brand Logo Watermark on Image (Center + Top-Right badge) */}
-                  <PropertyWatermark variant="both" position="top-right" size="md" />
+                  {/* Brand Logo Watermark on Image */}
+                  <PropertyWatermark variant="corner" position="top-right" size="md" />
+                </div>
 
-                  {/* Top Floating Badges */}
-                  <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 z-20 pointer-events-none">
-                    <span className="px-3.5 py-1.5 rounded-full bg-white/95 text-[#142533] text-[11px] font-mono font-bold border border-slate-200/80 backdrop-blur-md shadow-sm flex items-center gap-1.5 truncate max-w-[calc(100%-140px)]">
-                      <Landmark className="w-3.5 h-3.5 text-[#9A6007] shrink-0" />
+                {/* Mandate Identity & Location Plate Below Image */}
+                <div className="p-4 sm:p-5 bg-white border-t border-slate-200 text-[#142533] space-y-2">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold text-[#9A6007]">
+                      <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
                       <span className="truncate">
                         {topFeaturedProperty
-                          ? `${topFeaturedProperty.location?.city || topFeaturedProperty.cityName || topFeaturedProperty.location?.state || topFeaturedProperty.stateName || 'National'} · ${topFeaturedProperty.propertyType || 'Bank Auction'}`
+                          ? `${topFeaturedProperty.location?.city || topFeaturedProperty.cityName || topFeaturedProperty.location?.state || topFeaturedProperty.stateName || 'National'} · Bank Auction`
                           : 'Headquarters · New Delhi'}
                       </span>
                     </span>
                   </div>
-
-                  {/* Bottom Floating Info Plate */}
-                  <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md rounded-2xl p-4 border border-white/80 shadow-lg text-[#142533]">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-mono text-[#9A6007] font-bold block uppercase tracking-wider truncate">
-                        Statutory Bank Auction Mandate
-                      </span>
-                      <span className="text-[10px] font-bold bg-[#FAF1DE] text-[#9A6007] px-2 py-0.5 rounded-md shrink-0">
-                        {topFeaturedProperty?.auctionCategory || 'SARFAESI Verified'}
-                      </span>
-                    </div>
-                    <span className="font-bold text-sm sm:text-base text-[#142533] block truncate">
-                      {topFeaturedProperty ? topFeaturedProperty.title : (settings?.primary_address || settings?.addresses?.[0] || 'Barakhamba Road, Connaught Place, New Delhi')}
-                    </span>
-                    <span className="text-slate-500 text-xs mt-0.5 block truncate">
-                      {topFeaturedProperty
-                        ? [topFeaturedProperty.location?.locality || topFeaturedProperty.areaName, topFeaturedProperty.location?.city || topFeaturedProperty.cityName, topFeaturedProperty.location?.state || topFeaturedProperty.stateName].filter(Boolean).join(', ')
-                        : 'Heritage of Eagle Capital Services · Serving Distressed Debt Since 2009'}
-                    </span>
-                  </div>
+                  <span className="font-bold text-sm sm:text-base text-[#142533] block truncate">
+                    {topFeaturedProperty ? topFeaturedProperty.title : (settings?.primary_address || settings?.addresses?.[0] || 'Barakhamba Road, Connaught Place, New Delhi')}
+                  </span>
+                  <span className="text-slate-500 text-xs block truncate">
+                    {topFeaturedProperty
+                      ? [topFeaturedProperty.location?.locality || topFeaturedProperty.areaName, topFeaturedProperty.location?.city || topFeaturedProperty.cityName, topFeaturedProperty.location?.state || topFeaturedProperty.stateName].filter(Boolean).join(', ')
+                      : 'Heritage of Eagle Capital Services · Serving Distressed Debt Since 2009'}
+                  </span>
                 </div>
 
                 {/* Sub-card: Verified Regulated Practice in Light Palette */}
@@ -377,8 +366,6 @@ export const AboutPage: React.FC<AboutPageProps> = ({
                       <span className="text-[10px] text-slate-500 truncate block">
                         {topFeaturedProperty?.postAuctionPriceDate
                           ? `Offered: ${topFeaturedProperty.postAuctionPriceDate}`
-                          : topFeaturedProperty && topFeaturedProperty.emdAmount
-                          ? `EMD: ${formatINR(topFeaturedProperty.emdAmount)}`
                           : 'Sec. 13/14 Title Perfection'}
                       </span>
                     </div>

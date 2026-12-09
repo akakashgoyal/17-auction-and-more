@@ -50,11 +50,6 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
               <Landmark className="w-3.5 h-3.5 text-[#D89B30]" />
               <span>{property.bank_name || property.bankName || (property.raw as any)?.bank_name || property.authority}</span>
             </span>
-            {property.propertyReferenceNo && (
-              <span className="px-2.5 py-1 rounded-md bg-[#FAF1DE] border border-[#F3DFB4] text-[#9A6007] text-xs font-mono font-bold shadow-2xs">
-                Ref No: {property.propertyReferenceNo}
-              </span>
-            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -121,11 +116,6 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
                 className="w-full h-full object-cover"
               />
               <PropertyWatermark variant="corner" position="top-right" size="md" />
-              {discountPercent > 0 && (
-                <div className="absolute top-4 left-4 bg-[#D89B30] text-[#142533] font-extrabold text-xs px-3 py-1.5 rounded-lg shadow-md">
-                  ~{discountPercent}% Below Estimated Valuation
-                </div>
-              )}
             </div>
 
             {property.images.length > 1 && (
@@ -150,28 +140,27 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#9A6007]">
               Financial &amp; Auction Terms
             </h4>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <span className="text-[11px] text-[#64748B] block">Price</span>
                 <span className="text-xl font-extrabold text-[#142533]">{formatINR(property.reservePrice)}</span>
                 <span className="text-[10px] text-[#64748B] block">{formatINRFull(property.reservePrice)}</span>
               </div>
-              <div>
-                <span className="text-[11px] text-[#64748B] block">EMD Deposit (10%)</span>
-                <span className="text-xl font-bold text-[#142533]">{formatINR(property.emdAmount)}</span>
-                <span className="text-[10px] text-emerald-700 block">Refundable if outbid</span>
-              </div>
+              {property.emdAmount > 0 && (
+                <div>
+                  <span className="text-[11px] text-[#9A6007] font-semibold block">EMD Amount</span>
+                  <span className="text-xl font-extrabold text-[#142533]">{formatINR(property.emdAmount)}</span>
+                  <span className="text-[10px] text-[#64748B] block">{formatINRFull(property.emdAmount)}</span>
+                </div>
+              )}
               <div>
                 <span className="text-[11px] text-[#64748B] block">Market Valuation Est.</span>
                 <span className="text-xl font-bold text-[#64748B]">
                   {property.marketEstimate ? formatINR(property.marketEstimate) : 'On Request'}
                 </span>
-                <span className="text-[10px] text-[#D89B30] font-semibold block">Save ~{discountPercent}%</span>
-              </div>
-              <div>
-                <span className="text-[11px] text-[#64748B] block">Bid Increment</span>
-                <span className="text-xl font-bold text-[#142533]">{formatINR(property.bidIncrement)}</span>
-                <span className="text-[10px] text-[#64748B] block">Minimum step</span>
+                {discountPercent > 0 && (
+                  <span className="text-[10px] text-[#D89B30] font-semibold block">Save ~{discountPercent}%</span>
+                )}
               </div>
             </div>
           </div>
@@ -261,32 +250,39 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
               <span>Crucial Auction Dates &amp; Deadlines</span>
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              {property.auctionDate && (
+                <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                  <span className="text-slate-400 block text-[10px] uppercase">E-Auction Event Date</span>
+                  <span className="font-semibold text-white flex items-center gap-1.5 mt-0.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#D89B30]" />
+                    <span>
+                      {(() => {
+                        const d = new Date(property.auctionDate);
+                        return isNaN(d.getTime())
+                          ? property.auctionDate
+                          : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                      })()}
+                    </span>
+                  </span>
+                </div>
+              )}
+              {property.emdDeadline && (
+                <div className="p-3 rounded-xl bg-white/5 border border-white/10">
+                  <span className="text-slate-400 block text-[10px] uppercase">EMD Last Date</span>
+                  <span className="font-semibold text-[#D89B30] block mt-0.5">
+                    {(() => {
+                      const d = new Date(property.emdDeadline);
+                      return isNaN(d.getTime())
+                        ? property.emdDeadline
+                        : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                    })()}
+                  </span>
+                </div>
+              )}
               <div className="p-3 rounded-xl bg-white/5 border border-white/10">
                 <span className="text-slate-400 block text-[10px] uppercase">Inspection Schedule</span>
                 <span className="font-semibold text-slate-100 block mt-0.5">
                   {property.inspectionDate}
-                </span>
-              </div>
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-slate-400 block text-[10px] uppercase">EMD Submission Cutoff</span>
-                <span className="font-semibold text-amber-300 block mt-0.5">
-                  {new Date(property.emdDeadline).toLocaleDateString('en-IN', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
-                </span>
-              </div>
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10">
-                <span className="text-slate-400 block text-[10px] uppercase">E-Auction Event Date</span>
-                <span className="font-semibold text-emerald-400 block mt-0.5">
-                  {new Date(property.auctionDate).toLocaleDateString('en-IN', {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
                 </span>
               </div>
             </div>

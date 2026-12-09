@@ -12,8 +12,8 @@ import {
 } from '../../services/api';
 import {
   AuthorityPropertyCard,
-  formatAuthorityDateTime,
   formatAreaValue,
+  formatAuthorityDateTime,
   getStatusLabelAndColor,
 } from '../AuthorityPropertyCard';
 import { formatINR } from '../../utils/storage';
@@ -867,9 +867,9 @@ export const AuthorityPropertiesPage: React.FC<AuthorityPropertiesPageProps> = (
                       <tr className="bg-[#FAF8F5] border-b border-[#E2E8F0] text-[#64748B] font-semibold uppercase tracking-wider text-[11px]">
                         <th className="py-3.5 px-4">Property</th>
                         <th className="py-3.5 px-4">Authority</th>
-                        <th className="py-3.5 px-4">Type &amp; Scheme</th>
+                        <th className="py-3.5 px-4">Scheme</th>
                         <th className="py-3.5 px-4">Location &amp; Area</th>
-                        <th className="py-3.5 px-4 text-right">Reserve / EMD</th>
+                        <th className="py-3.5 px-4 text-right">Reserve &amp; EMD</th>
                         <th className="py-3.5 px-4">Auction Window</th>
                         <th className="py-3.5 px-4">Status</th>
                         <th className="py-3.5 px-4 text-right">Action</th>
@@ -880,8 +880,8 @@ export const AuthorityPropertiesPage: React.FC<AuthorityPropertiesPageProps> = (
                         const loc = [prop.city_name, prop.state_name].filter(Boolean).join(', ');
                         const areaStr = formatAreaValue(prop.area, prop.area_unit);
                         const st = getStatusLabelAndColor(prop.status);
-                        const startStr = formatAuthorityDateTime(prop.auction_start_at);
-                        const endStr = formatAuthorityDateTime(prop.auction_end_at);
+                        const startDt = formatAuthorityDateTime(prop.auction_start_at);
+                        const endDt = formatAuthorityDateTime(prop.auction_end_at);
 
                         return (
                           <tr
@@ -908,11 +908,6 @@ export const AuthorityPropertiesPage: React.FC<AuthorityPropertiesPageProps> = (
                                   >
                                     {prop.title}
                                   </button>
-                                  {prop.property_code && (
-                                    <div className="text-[11px] font-mono text-slate-500 truncate">
-                                      Code: {prop.property_code}
-                                    </div>
-                                  )}
                                 </div>
                               </div>
                             </td>
@@ -931,13 +926,12 @@ export const AuthorityPropertiesPage: React.FC<AuthorityPropertiesPageProps> = (
                             </td>
 
                             <td className="py-3.5 px-4">
-                              <div className="text-[#142533] font-medium">
-                                {[prop.property_type, prop.property_sub_type].filter(Boolean).join(' · ')}
-                              </div>
-                              {prop.scheme_name && (
-                                <div className="text-[11px] text-slate-500 truncate max-w-[160px]">
-                                  Scheme: {prop.scheme_name}
+                              {prop.scheme_name ? (
+                                <div className="text-[#142533] font-medium truncate max-w-[180px]">
+                                  {prop.scheme_name}
                                 </div>
+                              ) : (
+                                <span className="text-slate-400">—</span>
                               )}
                             </td>
 
@@ -961,16 +955,30 @@ export const AuthorityPropertiesPage: React.FC<AuthorityPropertiesPageProps> = (
                                   {formatINR(prop.reserve_price)}
                                 </div>
                               )}
-                              {prop.emd_amount !== null && prop.emd_amount !== undefined && (
-                                <div className="text-[11px] text-slate-500">
-                                  EMD: {formatINR(prop.emd_amount)}
+                              {prop.emd_amount !== null && prop.emd_amount !== undefined && Number(prop.emd_amount) > 0 && (
+                                <div className="text-[11px] text-[#9A6007] font-semibold mt-0.5">
+                                  EMD: {formatINR(Number(prop.emd_amount))}
                                 </div>
                               )}
                             </td>
 
-                            <td className="py-3.5 px-4 font-mono text-[11px] tabular-nums text-slate-700">
-                              {startStr && <div>Start: {startStr}</div>}
-                              {endStr && <div>End: {endStr}</div>}
+                            <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600 tabular-nums whitespace-nowrap">
+                              {startDt || endDt ? (
+                                <div className="space-y-0.5">
+                                  {startDt && (
+                                    <div>
+                                      Start: <strong className="text-[#142533]">{startDt}</strong>
+                                    </div>
+                                  )}
+                                  {endDt && (
+                                    <div>
+                                      End: <strong className="text-[#142533]">{endDt}</strong>
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
                             </td>
 
                             <td className="py-3.5 px-4">
