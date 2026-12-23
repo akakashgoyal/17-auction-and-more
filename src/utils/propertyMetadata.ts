@@ -378,7 +378,6 @@ export function generateAuctionAssetMetadata(
     `${category} auction`,
     asset.sub_type,
     asset.bank_name,
-    asset.seller_name,
     asset.city ? `${category} auction in ${asset.city}` : undefined,
     asset.state,
     refNo,

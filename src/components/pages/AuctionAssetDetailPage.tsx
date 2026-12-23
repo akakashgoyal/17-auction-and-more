@@ -219,9 +219,6 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
   if (asset.bank_name) {
     specRows.push({ label: 'Bank / Institution', value: asset.bank_name });
   }
-  if (asset.seller_name) {
-    specRows.push({ label: 'Seller Name', value: asset.seller_name });
-  }
   if (asset.seller_type) {
     specRows.push({ label: 'Seller Type', value: asset.seller_type });
   }

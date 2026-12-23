@@ -470,7 +470,7 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
 
               {/* Bank Name Filter */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Bank / Seller</label>
+                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Bank / Institution</label>
                 <select
                   value={bankName}
                   onChange={(e) => {

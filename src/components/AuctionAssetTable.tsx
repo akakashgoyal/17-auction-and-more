@@ -137,10 +137,6 @@ export const AuctionAssetTable: React.FC<AuctionAssetTableProps> = ({
                       <div className="font-semibold text-[#142533] max-w-[180px] truncate" title={bankDisplayName}>
                         {bankDisplayName}
                       </div>
-                    ) : asset.seller_name ? (
-                      <div className="font-semibold text-[#142533] max-w-[180px] truncate" title={asset.seller_name}>
-                        {asset.seller_name}
-                      </div>
                     ) : (
                       <span className="text-slate-400">—</span>
                     )}
