@@ -234,13 +234,12 @@ export const CustomerRequirementModal: React.FC<CustomerRequirementModalProps> =
 
                 <div>
                   <label className="block text-xs font-semibold text-[#142533] mb-1.5">
-                    Email Address <span className="text-rose-500">*</span>
+                    Email Address <span className="text-slate-400 font-normal">(Optional)</span>
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
-                      required
                       disabled={isSubmitting}
                       placeholder="name@gmail.com"
                       value={email}

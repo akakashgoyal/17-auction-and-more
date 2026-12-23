@@ -140,7 +140,7 @@ export interface PropertyFilterParams {
 export interface PropertyEnquiryPayload {
   property_id: number | string;
   name: string;
-  email: string;
+  email?: string;
   phone: string;
   message: string;
 }
@@ -148,7 +148,7 @@ export interface PropertyEnquiryPayload {
 export interface CustomerRequirementPayload {
   name: string;
   phone: string;
-  email: string;
+  email?: string;
   preferred_areas: string[];
   min_budget: number;
   max_budget: number;
@@ -2194,10 +2194,11 @@ export async function postPropertyEnquiry(payload: PropertyEnquiryPayload): Prom
   message: string;
   errors?: Record<string, string[]>;
 }> {
+  const trimmedEmail = (payload.email || '').trim();
   const body = JSON.stringify({
     property_id: payload.property_id,
     name: payload.name.trim(),
-    email: payload.email.trim(),
+    ...(trimmedEmail ? { email: trimmedEmail } : {}),
     phone: payload.phone.trim(),
     message: payload.message.trim(),
   });
@@ -2238,10 +2239,11 @@ export async function postCustomerRequirement(payload: CustomerRequirementPayloa
   // Acceptable database value is 'website'. Any other arbitrary string causes SQL truncation error 1265.
   const safeSource = payload.source === 'direct' || payload.source === 'referral' ? payload.source : 'website';
 
+  const trimmedEmail = (payload.email || '').trim();
   const body = JSON.stringify({
     name: payload.name.trim(),
     phone: payload.phone.trim(),
-    email: payload.email.trim(),
+    ...(trimmedEmail ? { email: trimmedEmail } : {}),
     preferred_areas: Array.isArray(payload.preferred_areas) && payload.preferred_areas.length > 0
       ? payload.preferred_areas
       : ['Delhi NCR'],
@@ -2280,7 +2282,7 @@ export async function postCustomerRequirement(payload: CustomerRequirementPayloa
 export interface AuthorityPropertyEnquiryPayload {
   property: AuthorityProperty;
   name: string;
-  email: string;
+  email?: string;
   phone: string;
   enquiry_purpose?: string;
   message: string;
@@ -2343,10 +2345,11 @@ export async function postAuthorityPropertyEnquiry(
 
   const notes = `${metaParts.join(' | ')} — Message: ${payload.message.trim()}`;
 
+  const trimmedEmail = (payload.email || '').trim();
   const body = JSON.stringify({
     name: payload.name.trim(),
     phone: payload.phone.trim(),
-    email: payload.email.trim(),
+    ...(trimmedEmail ? { email: trimmedEmail } : {}),
     preferred_areas: areas.length > 0 ? areas : ['Pan India'],
     min_budget: budgetVal,
     max_budget: budgetVal,
@@ -2381,7 +2384,7 @@ export async function postAuthorityPropertyEnquiry(
 export interface AuctionAssetEnquiryPayload {
   asset: AuctionAsset;
   name: string;
-  email: string;
+  email?: string;
   phone: string;
   company_name?: string;
   enquiry_purpose?: string;
@@ -2425,10 +2428,11 @@ export async function postAuctionAssetEnquiry(
 
   const notes = `${metaParts.join(' | ')} — Message: ${payload.message.trim()}`;
 
+  const trimmedEmail = (payload.email || '').trim();
   const body = JSON.stringify({
     name: payload.name.trim(),
     phone: payload.phone.trim(),
-    email: payload.email.trim(),
+    ...(trimmedEmail ? { email: trimmedEmail } : {}),
     preferred_areas: locationLabel ? [locationLabel] : ['Pan India'],
     min_budget: budgetVal,
     max_budget: budgetVal,

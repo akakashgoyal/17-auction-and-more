@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Property } from '../types';
 import { formatINR, calculateDiscount } from '../utils/storage';
 import { useApi } from '../context/ApiContext';
@@ -33,7 +33,6 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
 
   const { banks, openShareModal } = useApi();
   const [imageError, setImageError] = useState(false);
-  const [bankLogoFailed, setBankLogoFailed] = useState(false);
   const rawImage = property.images && property.images.length > 0 ? property.images[0] : null;
   const fallbackImage = getPropertyFallbackImage(property.propertyType);
   const displayImage = !imageError && rawImage ? rawImage : fallbackImage;
@@ -47,18 +46,17 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
   const postAuctionPrice = hasPostAuctionPrice ? property.postAuctionPrice! : 0;
   const postAuctionDate = property.postAuctionPriceDate;
 
-  // Resolve official bank name and logo for auction property (strictly for content display, not on image)
+  // Resolve official bank name for auction property (strictly text only, no bank logo)
   const matchedBankInfo = useMemo(
     () => resolveMatchedBank(property, banks),
     [property, banks]
   );
 
-  useEffect(() => {
-    setBankLogoFailed(false);
-  }, [property.id, matchedBankInfo.logoUrl]);
-
   const bankName = matchedBankInfo.displayName;
-  const bankLogoUrl = !bankLogoFailed ? matchedBankInfo.logoUrl : null;
+  const referenceId =
+    (property.propertyReferenceNo && property.propertyReferenceNo.trim()) ||
+    (property.auctionReferenceNo && property.auctionReferenceNo.trim()) ||
+    (property.id ? String(property.id) : '');
 
   const formatOfferDate = (dateStr?: string) => {
     if (!dateStr || !dateStr.trim()) return '';
@@ -104,16 +102,21 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       {/* Content Area */}
       <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
         <div className="space-y-2.5">
-          {(hasPostAuctionPrice || (property.videos && property.videos.length > 0)) && (
+          {(referenceId || hasPostAuctionPrice || (property.videos && property.videos.length > 0)) && (
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              {hasPostAuctionPrice ? (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#142533] text-[#D89B30] font-mono font-semibold text-[11px] border border-[#D89B30]/40 shadow-2xs">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D89B30] animate-pulse" />
-                  <span>Bank Sale Offer · Direct Sale</span>
-                </div>
-              ) : (
-                <span />
-              )}
+              <div className="flex items-center gap-2 flex-wrap">
+                {referenceId && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-mono font-bold text-[11px]">
+                    Ref ID: {referenceId}
+                  </span>
+                )}
+                {hasPostAuctionPrice && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#142533] text-[#D89B30] font-mono font-semibold text-[11px] border border-[#D89B30]/40 shadow-2xs">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#D89B30] animate-pulse" />
+                    <span>Bank Sale Offer · Direct Sale</span>
+                  </div>
+                )}
+              </div>
 
               {property.videos && property.videos.length > 0 && (
                 <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-600 text-white font-mono font-bold text-[10px] shadow-2xs">
@@ -124,32 +127,13 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
             </div>
           )}
 
-          {/* Official Bank Name & Logo (Zero padding around bank logo) */}
-          {(bankName || bankLogoUrl) && (
-            <div
-              className={`flex items-center gap-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full shadow-2xs ${
-                bankLogoUrl ? 'p-0 pr-3 overflow-hidden' : 'px-3 py-1.5'
-              }`}
-            >
-              {bankLogoUrl ? (
-                <span className="h-9 sm:h-10 w-16 sm:w-20 p-0 bg-white border-r border-[#EAE3D2] flex items-center justify-center shrink-0 overflow-hidden">
-                  <img
-                    src={bankLogoUrl}
-                    alt={`${bankName || 'Bank'} logo`}
-                    onError={() => setBankLogoFailed(true)}
-                    className="w-full h-full object-contain"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </span>
-              ) : (
-                <Landmark className="w-4 h-4 text-[#D89B30] shrink-0" />
-              )}
-              {bankName && (
-                <span className="truncate py-1.5">
-                  Bank: <strong className="font-extrabold text-[#142533]">{bankName}</strong>
-                </span>
-              )}
+          {/* Bank Name only (no bank logo) */}
+          {bankName && (
+            <div className="flex items-center gap-2 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full px-3 py-1.5 shadow-2xs">
+              <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+              <span className="truncate">
+                Bank: <strong className="font-extrabold text-[#142533]">{bankName}</strong>
+              </span>
             </div>
           )}
 

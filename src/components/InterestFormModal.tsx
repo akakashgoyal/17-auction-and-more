@@ -232,13 +232,14 @@ export const InterestFormModal: React.FC<InterestFormModalProps> = ({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-[#475569] mb-1">Email Address *</label>
+                  <label className="block text-xs font-medium text-[#475569] mb-1">
+                    Email Address <span className="text-slate-400 font-normal">(Optional)</span>
+                  </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       id="interest-form-email"
                       type="email"
-                      required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="akakashgoyal123@gmail.com"

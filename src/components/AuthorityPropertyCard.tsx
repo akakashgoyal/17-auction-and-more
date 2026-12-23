@@ -114,6 +114,10 @@ export const AuthorityPropertyCard: React.FC<AuthorityPropertyCardProps> = ({
     Number(property.emd_amount) > 0;
   const startDateText = formatAuthorityDateTime(property.auction_start_at);
   const endDateText = formatAuthorityDateTime(property.auction_end_at);
+  const referenceId =
+    (property.reference_no && property.reference_no.trim()) ||
+    (property.property_code && property.property_code.trim()) ||
+    (property.id ? `AUTH-${property.id}` : '');
 
   return (
     <article className="group bg-white rounded-2xl border border-[#E2E8F0] hover:border-[#D89B30]/60 hover:shadow-lg transition-all duration-200 flex flex-col overflow-hidden">
@@ -146,14 +150,23 @@ export const AuthorityPropertyCard: React.FC<AuthorityPropertyCardProps> = ({
       {/* Card Body */}
       <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
         <div className="space-y-2.5">
-          {/* Status Row */}
-          {statusInfo.label && (
+          {/* Status & Reference ID Row */}
+          {(statusInfo.label || referenceId) && (
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span
-                className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusInfo.bgClass} ${statusInfo.textClass}`}
-              >
-                {statusInfo.label}
-              </span>
+              {statusInfo.label ? (
+                <span
+                  className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusInfo.bgClass} ${statusInfo.textClass}`}
+                >
+                  {statusInfo.label}
+                </span>
+              ) : (
+                <span />
+              )}
+              {referenceId && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-mono font-bold text-[11px]">
+                  Ref ID: {referenceId}
+                </span>
+              )}
             </div>
           )}
 

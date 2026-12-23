@@ -410,10 +410,17 @@ export const HomePage: React.FC<HomePageProps> = ({
                       className="bg-white p-3.5 sm:p-4 border-t border-slate-200 text-[#142533] space-y-2.5 cursor-pointer"
                     >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold font-mono flex items-center gap-1.5 shadow-2xs">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
-                          <span>LIVE AUCTION</span>
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="px-3 py-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold font-mono flex items-center gap-1.5 shadow-2xs">
+                            <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
+                            <span>LIVE AUCTION</span>
+                          </span>
+                          {heroProperty && (heroProperty.propertyReferenceNo || heroProperty.auctionReferenceNo || heroProperty.id) && (
+                            <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-mono font-bold">
+                              Ref ID: {heroProperty.propertyReferenceNo || heroProperty.auctionReferenceNo || heroProperty.id}
+                            </span>
+                          )}
+                        </div>
                         {heroProperty?.auctionDate && (
                           <span className="text-slate-600 text-[11px] font-mono font-semibold">
                             AUCTION:{' '}

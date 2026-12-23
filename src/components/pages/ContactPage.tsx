@@ -376,11 +376,10 @@ export const ContactPage: React.FC = () => {
 
                   <div>
                     <label className="text-xs font-semibold text-[#142533] block mb-1">
-                      Email Address <span className="text-rose-500">*</span>
+                      Email Address <span className="text-slate-400 font-normal">(Optional)</span>
                     </label>
                     <input
                       type="email"
-                      required
                       disabled={isSubmitting}
                       placeholder="name@gmail.com"
                       value={email}

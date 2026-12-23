@@ -900,7 +900,7 @@ export const AuthorityPropertiesPage: React.FC<AuthorityPropertiesPageProps> = (
                                   }}
                                   className="w-12 h-10 rounded-lg object-cover bg-slate-100 shrink-0 border border-slate-200"
                                 />
-                                <div className="min-w-0">
+                                <div className="min-w-0 space-y-0.5">
                                   <button
                                     type="button"
                                     onClick={() => onSelectProperty(prop)}
@@ -908,6 +908,9 @@ export const AuthorityPropertiesPage: React.FC<AuthorityPropertiesPageProps> = (
                                   >
                                     {prop.title}
                                   </button>
+                                  <span className="block font-mono text-[11px] font-semibold text-slate-500">
+                                    Ref ID: {prop.reference_no || prop.property_code || `AUTH-${prop.id}`}
+                                  </span>
                                 </div>
                               </div>
                             </td>

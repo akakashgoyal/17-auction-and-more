@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { AuctionAsset } from '../types';
 import { formatINR } from '../utils/storage';
 import { PropertyWatermark } from './PropertyWatermark';
@@ -30,18 +30,15 @@ export const AuctionAssetCard: React.FC<AuctionAssetCardProps> = ({
 }) => {
   const { openAuctionAssetEnquiryModal, banks } = useApi();
   const [imageError, setImageError] = useState(false);
-  const [bankLogoFailed, setBankLogoFailed] = useState(false);
 
   const matchedBankInfo = useMemo(
     () => resolveMatchedBankByFields({ bankName: asset.bank_name }, banks),
     [asset.bank_name, banks]
   );
-
-  useEffect(() => {
-    setBankLogoFailed(false);
-  }, [asset.id, matchedBankInfo.logoUrl]);
-
-  const bankLogoUrl = !bankLogoFailed ? matchedBankInfo.logoUrl : null;
+  const bankDisplayName = asset.bank_name || matchedBankInfo.displayName || '';
+  const referenceId =
+    (asset.reference_no && asset.reference_no.trim()) ||
+    (asset.id ? `LOT-${asset.id}` : '');
 
   const normalizedStatus = (asset.status || '').toLowerCase().trim();
   const statusConfig =
@@ -107,42 +104,32 @@ export const AuctionAssetCard: React.FC<AuctionAssetCardProps> = ({
 
       {/* Content Section */}
       <div className="p-4 sm:p-5 flex flex-col flex-1">
-        {/* Status Row */}
-        {statusConfig.label && (
+        {/* Status & Reference ID Row */}
+        {(statusConfig.label || referenceId) && (
           <div className="flex items-center justify-between gap-2 flex-wrap mb-2.5">
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusConfig.badgeClass}`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dotClass}`} />
-              <span>{statusConfig.label}</span>
-            </span>
+            {statusConfig.label ? (
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${statusConfig.badgeClass}`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${statusConfig.dotClass}`} />
+                <span>{statusConfig.label}</span>
+              </span>
+            ) : (
+              <span />
+            )}
+            {referenceId && (
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-mono font-bold text-[11px]">
+                Ref ID: {referenceId}
+              </span>
+            )}
           </div>
         )}
 
-        {/* Official Bank Name & Logo (Zero padding around logo, strictly in card body) */}
-        {(asset.bank_name || bankLogoUrl) && (
-          <div
-            className={`flex items-center gap-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full mb-2.5 shadow-2xs ${
-              bankLogoUrl ? 'p-0 pr-3 overflow-hidden' : 'px-3 py-1.5'
-            }`}
-          >
-            {bankLogoUrl ? (
-              <span className="h-9 sm:h-10 w-16 sm:w-20 p-0 bg-white border-r border-[#EAE3D2] flex items-center justify-center shrink-0 overflow-hidden">
-                <img
-                  src={bankLogoUrl}
-                  alt={`${asset.bank_name || 'Bank'} logo`}
-                  onError={() => setBankLogoFailed(true)}
-                  className="w-full h-full object-contain"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </span>
-            ) : (
-              <Building2 className="w-4 h-4 text-[#D89B30] shrink-0" />
-            )}
-            {asset.bank_name && (
-              <span className="truncate font-bold text-[#142533] py-1.5">{asset.bank_name}</span>
-            )}
+        {/* Bank / Institution Name only (no bank logo) */}
+        {bankDisplayName && (
+          <div className="flex items-center gap-2 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full px-3 py-1.5 mb-2.5 shadow-2xs">
+            <Building2 className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+            <span className="truncate font-bold text-[#142533]">{bankDisplayName}</span>
           </div>
         )}
 

@@ -45,11 +45,16 @@ export const PropertyModal: React.FC<PropertyModalProps> = ({
       <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-[#E2E8F0] overflow-hidden my-auto max-h-[92vh] flex flex-col">
         {/* Sticky Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] bg-white sticky top-0 z-20">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <span className="px-2.5 py-1 rounded-md bg-[#142533] text-white text-xs font-semibold flex items-center gap-1.5">
               <Landmark className="w-3.5 h-3.5 text-[#D89B30]" />
               <span>{property.bank_name || property.bankName || (property.raw as any)?.bank_name || property.authority}</span>
             </span>
+            {(property.propertyReferenceNo || property.auctionReferenceNo || property.id) && (
+              <span className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-xs font-mono font-bold">
+                Ref ID: {property.propertyReferenceNo || property.auctionReferenceNo || property.id}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

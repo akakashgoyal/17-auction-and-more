@@ -16,13 +16,11 @@ import {
 import { resolveMatchedBankByFields } from '../../utils/bankUtils';
 import {
   MapPin,
-  Download,
   Share2,
   ArrowLeft,
   ArrowRight,
   ShieldCheck,
   Phone,
-  FileText,
   AlertCircle,
   Bell,
   MessageSquare,
@@ -51,12 +49,10 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
   const [loading, setLoading] = useState<boolean>(!initialAsset);
   const [error, setError] = useState<string | null>(null);
   const [imageError, setImageError] = useState(false);
-  const [bankLogoFailed, setBankLogoFailed] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     setImageError(false);
-    setBankLogoFailed(false);
     const fetchDetail = async () => {
       try {
         setLoading(true);
@@ -183,7 +179,10 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
   const formattedAuctionDate = formatAssetDate(asset.auction_date);
   const formattedEmdDate = formatAssetDate(asset.emd_submission_at || asset.emd_submission_date);
   const matchedBankInfo = resolveMatchedBankByFields({ bankName: asset.bank_name }, banks);
-  const bankLogoUrl = !bankLogoFailed ? matchedBankInfo.logoUrl : null;
+  const bankDisplayName = asset.bank_name || matchedBankInfo.displayName || '';
+  const referenceId =
+    (asset.reference_no && asset.reference_no.trim()) ||
+    (asset.id ? `LOT-${asset.id}` : '');
 
   const statusConfig = {
     active: {
@@ -205,6 +204,9 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
 
   // Build dynamic specification rows strictly from non-empty backend fields
   const specRows: Array<{ label: string; value: string; mono?: boolean }> = [];
+  if (referenceId) {
+    specRows.push({ label: 'Reference ID', value: referenceId, mono: true });
+  }
   if (hasEmd) {
     specRows.push({ label: 'EMD Amount', value: formatINR(emdNum), mono: true });
   }
@@ -316,9 +318,9 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
                 <PropertyWatermark variant="corner" position="top-right" size="md" />
               </div>
 
-              {/* Status, Bank & Title Header Below Image */}
+              {/* Status, Reference ID, Bank & Title Header Below Image */}
               <div className="p-5 sm:p-6 bg-white space-y-3">
-                {(asset.status || asset.bank_name || bankLogoUrl) && (
+                {(asset.status || referenceId || bankDisplayName) && (
                   <div className="flex items-center gap-2.5 flex-wrap">
                     {asset.status && (
                       <span
@@ -327,29 +329,17 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
                         {statusConfig.label}
                       </span>
                     )}
-                    {(asset.bank_name || bankLogoUrl) && (
-                      <div
-                        className={`flex items-center gap-2.5 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full shadow-2xs ${
-                          bankLogoUrl ? 'p-0 pr-3 overflow-hidden' : 'px-3 py-1.5'
-                        }`}
-                      >
-                        {bankLogoUrl ? (
-                          <span className="h-9 sm:h-10 w-16 sm:w-20 p-0 bg-white border-r border-[#EAE3D2] flex items-center justify-center shrink-0 overflow-hidden">
-                            <img
-                              src={bankLogoUrl}
-                              alt={`${asset.bank_name || 'Bank'} logo`}
-                              onError={() => setBankLogoFailed(true)}
-                              className="w-full h-full object-contain"
-                            />
-                          </span>
-                        ) : (
-                          <Building2 className="w-4 h-4 text-[#D89B30] shrink-0" />
-                        )}
-                        {asset.bank_name && (
-                          <span className="truncate font-bold text-[#142533] py-1.5">
-                            {asset.bank_name}
-                          </span>
-                        )}
+                    {referenceId && (
+                      <span className="px-3 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[#142533] text-xs font-mono font-bold">
+                        Ref ID: {referenceId}
+                      </span>
+                    )}
+                    {bankDisplayName && (
+                      <div className="flex items-center gap-2 rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-semibold w-fit max-w-full px-3 py-1.5 shadow-2xs">
+                        <Building2 className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                        <span className="truncate font-bold text-[#142533]">
+                          {bankDisplayName}
+                        </span>
                       </div>
                     )}
                   </div>
@@ -488,40 +478,10 @@ export const AuctionAssetDetailPage: React.FC<AuctionAssetDetailPageProps> = ({
               </div>
             )}
 
-            {/* Official Bank Auction Notice PDF Card (rendered strictly when backend provides a notice URL) */}
-            {asset.auction_notice_pdf && (
-              <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-start gap-4">
-                    <div className="p-3 rounded-2xl bg-red-50 text-red-600 border border-red-200/70 shrink-0">
-                      <FileText className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-[#142533]">
-                        Official Auction Notice PDF
-                      </h3>
-                      <p className="text-xs text-slate-500 mt-1 max-w-md">
-                        Download the official published auction notice containing complete terms and conditions.
-                      </p>
-                    </div>
-                  </div>
-
-                  <a
-                    href={asset.auction_notice_pdf}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-5 py-3 rounded-xl bg-[#142533] hover:bg-[#203545] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer shrink-0"
-                  >
-                    <Download className="w-4 h-4 text-[#D89B30]" />
-                    <span>Download Official Notice</span>
-                  </a>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Right Column (1 Col): Advisory & Asset Enquiry CTA */}
-          <div className="space-y-6">
+          <div className="space-y-6 lg:sticky lg:top-24 lg:self-start">
             {/* Express Interest / Enquiry Box */}
             <div className="bg-[#142533] text-white rounded-3xl p-6 sm:p-7 shadow-lg relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-[#D89B30]/10 rounded-full blur-2xl" />

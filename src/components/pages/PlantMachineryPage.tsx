@@ -6,6 +6,7 @@ import {
   AuctionAssetFilterMetadata,
 } from '../../types';
 import { AuctionAssetCard } from '../AuctionAssetCard';
+import { AuctionAssetTable } from '../AuctionAssetTable';
 import {
   getAuctionAssets,
   getAuctionAssetFilterMetadata,
@@ -23,9 +24,10 @@ import {
   Cog,
   Sparkles,
   FileText,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import { PageRoute } from '../Navbar';
-import { getShareableUrl } from '../../utils/routes';
 import { useApi } from '../../context/ApiContext';
 
 interface PlantMachineryPageProps {
@@ -86,7 +88,9 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
   const [auctionDate, setAuctionDate] = useState<string>('');
   const [sortBy, setSortBy] = useState<'auction_date' | 'reserve_price' | 'created_at'>('auction_date');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [perPage, setPerPage] = useState<number>(12);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
 
   // Dynamic metadata from backend
@@ -143,7 +147,7 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
       const params: AuctionAssetFilterParams = {
         category: 'Plant & Machinery',
         page: currentPage,
-        per_page: 12,
+        per_page: perPage,
         sort_by: sortBy,
         sort_order: sortOrder,
       };
@@ -185,6 +189,7 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
     auctionDate,
     sortBy,
     sortOrder,
+    perPage,
   ]);
 
   useEffect(() => {
@@ -224,8 +229,21 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
     auctionDate,
   ].filter(Boolean).length;
 
+  const pageNumbers = useMemo(() => {
+    const totalPages = pagination.last_page || 1;
+    const current = pagination.current_page || 1;
+    const pages: number[] = [];
+    const start = Math.max(1, current - 2);
+    const end = Math.min(totalPages, start + 4);
+    const adjustedStart = Math.max(1, end - 4);
+    for (let i = adjustedStart; i <= end; i++) {
+      pages.push(i);
+    }
+    return pages;
+  }, [pagination.current_page, pagination.last_page]);
+
   return (
-    <div className="min-h-screen bg-[#FBF9F5]">
+    <div className="min-h-screen bg-[#FBF9F5] pb-20">
       <div className="w-full max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-12 xl:px-16 py-5 sm:py-6 space-y-5">
         {/* Compact Light Page Header */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-1">
@@ -373,6 +391,36 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
               <option value="reserve_price-desc">Price: High to Low</option>
               <option value="created_at-desc">Newly Listed</option>
             </select>
+
+            {/* View Mode Switcher (Cards / Scrollable Table) */}
+            <div className="flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200 shrink-0 self-start md:self-auto">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  viewMode === 'grid'
+                    ? 'bg-white text-[#142533] shadow-2xs'
+                    : 'text-slate-500 hover:text-[#142533]'
+                }`}
+                title="Card Grid View"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Cards</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white text-[#142533] shadow-2xs'
+                    : 'text-slate-500 hover:text-[#142533]'
+                }`}
+                title="Scrollable Table View"
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>Table</span>
+              </button>
+            </div>
           </div>
 
           {/* Expandable Advanced Filters (Strictly Dynamic Backend Options) */}
@@ -523,8 +571,8 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
           )}
         </div>
 
-        {/* Listings Result Count & Refresh */}
-        <div className="flex items-center justify-between mb-6">
+        {/* Listings Result Count, Per Page & Refresh */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="text-sm font-medium text-slate-700">
             Showing <strong className="text-[#142533]">{assets.length}</strong> of{' '}
             <strong className="text-[#142533]">{pagination.total}</strong> Plant &amp; Machinery Assets
@@ -535,16 +583,34 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={handleManualRefresh}
-            disabled={loading}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#142533] bg-white border border-slate-200 px-3 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
-            title="Refresh Listings"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#D89B30]' : ''}`} />
-            <span>Refresh</span>
-          </button>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="text-slate-500">Per page:</span>
+              <select
+                value={perPage}
+                onChange={(e) => {
+                  setPerPage(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs font-mono text-[#142533]"
+              >
+                <option value={12}>12</option>
+                <option value={24}>24</option>
+                <option value={48}>48</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleManualRefresh}
+              disabled={loading}
+              className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#142533] bg-white border border-slate-200 px-3 py-1.5 rounded-xl cursor-pointer disabled:opacity-50"
+              title="Refresh Listings"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#D89B30]' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
         {/* Loading State */}
@@ -598,7 +664,7 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
               </button>
             </div>
           </div>
-        ) : (
+        ) : viewMode === 'grid' ? (
           /* Grid of AuctionAssetCard */
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {assets.map((asset) => (
@@ -612,73 +678,65 @@ export const PlantMachineryPage: React.FC<PlantMachineryPageProps> = ({
               />
             ))}
           </div>
+        ) : (
+          /* Horizontal Scrollable Table View */
+          <AuctionAssetTable
+            assets={assets}
+            onViewDetails={onViewAuction}
+            onShare={(asset) =>
+              openShareModal(null, false, undefined, null, asset)
+            }
+          />
         )}
 
         {/* Pagination Bar */}
         {pagination.last_page > 1 && (
-          <div className="mt-12 flex items-center justify-between border-t border-slate-200/80 pt-6">
-            <div className="text-xs text-slate-500">
-              Page <strong className="text-slate-800">{pagination.current_page}</strong> of{' '}
-              <strong className="text-slate-800">{pagination.last_page}</strong>
+          <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white rounded-2xl border border-[#E2E8F0] p-4">
+            <div className="text-xs text-slate-600 tabular-nums">
+              Page <strong className="text-[#142533]">{pagination.current_page}</strong> of{' '}
+              <strong className="text-[#142533]">{pagination.last_page}</strong> ({pagination.total} total)
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                disabled={currentPage <= 1 || loading}
+                disabled={pagination.current_page <= 1 || loading}
                 onClick={() => {
                   setCurrentPage((p) => Math.max(1, p - 1));
-                  window.scrollTo({ top: 300, behavior: 'smooth' });
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                className="px-3 py-2 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#142533] hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>Previous</span>
               </button>
 
-              <div className="hidden sm:flex items-center gap-1">
-                {Array.from({ length: pagination.last_page }, (_, i) => i + 1).map((pg) => {
-                  if (
-                    pg === 1 ||
-                    pg === pagination.last_page ||
-                    (pg >= currentPage - 1 && pg <= currentPage + 1)
-                  ) {
-                    return (
-                      <button
-                        key={pg}
-                        type="button"
-                        onClick={() => {
-                          setCurrentPage(pg);
-                          window.scrollTo({ top: 300, behavior: 'smooth' });
-                        }}
-                        className={`w-8 h-8 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          currentPage === pg
-                            ? 'bg-[#142533] text-white shadow-xs'
-                            : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                        }`}
-                      >
-                        {pg}
-                      </button>
-                    );
-                  }
-                  if (pg === 2 && currentPage > 3) {
-                    return <span key="ellipsis-1" className="px-1 text-slate-400">...</span>;
-                  }
-                  if (pg === pagination.last_page - 1 && currentPage < pagination.last_page - 2) {
-                    return <span key="ellipsis-2" className="px-1 text-slate-400">...</span>;
-                  }
-                  return null;
-                })}
-              </div>
+              {pageNumbers.map((pageNum) => (
+                <button
+                  key={pageNum}
+                  type="button"
+                  onClick={() => {
+                    setCurrentPage(pageNum);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className={`w-9 h-9 rounded-xl text-xs font-bold font-mono tabular-nums transition-colors cursor-pointer ${
+                    pageNum === pagination.current_page
+                      ? 'bg-[#142533] text-white'
+                      : 'bg-slate-50 hover:bg-[#FAF1DE] text-[#142533] border border-[#E2E8F0]'
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              ))}
 
               <button
                 type="button"
-                disabled={currentPage >= pagination.last_page || loading}
+                disabled={pagination.current_page >= pagination.last_page || loading}
                 onClick={() => {
-                  setCurrentPage((p) => p + 1);
-                  window.scrollTo({ top: 300, behavior: 'smooth' });
+                  setCurrentPage((p) => Math.min(pagination.last_page, p + 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                className="px-3 py-2 rounded-xl border border-[#E2E8F0] text-xs font-semibold text-[#142533] hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 cursor-pointer"
               >
                 <span>Next</span>
                 <ChevronRight className="w-4 h-4" />

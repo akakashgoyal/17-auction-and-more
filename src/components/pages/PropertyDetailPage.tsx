@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Property, PropertyDocument } from '../../types';
+import { Property } from '../../types';
 import { formatINR, calculateDiscount } from '../../utils/storage';
 import { useApi } from '../../context/ApiContext';
 import { getPropertyById, getProperties } from '../../services/api';
@@ -11,8 +11,6 @@ import {
   Building,
   CheckCircle2,
   Phone,
-  FileText,
-  Download,
   Share2,
   Bell,
   ArrowRight,
@@ -63,8 +61,6 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
   const [internalNotFound, setInternalNotFound] = useState<boolean>(initialNotFound);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [copiedToast, setCopiedToast] = useState(false);
-  const [bankLogoFailed, setBankLogoFailed] = useState(false);
-  const [failedRelatedBankLogos, setFailedRelatedBankLogos] = useState<Record<string, boolean>>({});
 
   const [catalogProperties, setCatalogProperties] = useState<Property[]>([]);
 
@@ -130,7 +126,6 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
 
   // Synchronize initial property or fetch complete property record by id/slug from API
   useEffect(() => {
-    setBankLogoFailed(false);
     if (initialProperty) {
       setProperty(initialProperty);
       setInternalLoading(false);
@@ -162,10 +157,6 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
         });
     }
   }, [initialProperty, propertyIdOrSlug]);
-
-  useEffect(() => {
-    setBankLogoFailed(false);
-  }, [matchedBankInfo.logoUrl]);
 
   // Dynamically update document title, Open Graph, Twitter metadata, and canonical slug URL
   useEffect(() => {
@@ -292,7 +283,10 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
     (property.bankName && property.bankName.trim()) ||
     ((property.raw as any)?.bank_name && String((property.raw as any).bank_name).trim()) ||
     '';
-  const bankLogoUrl = !bankLogoFailed ? matchedBankInfo.logoUrl : null;
+  const referenceId =
+    (property.propertyReferenceNo && property.propertyReferenceNo.trim()) ||
+    (property.auctionReferenceNo && property.auctionReferenceNo.trim()) ||
+    (property.id ? String(property.id) : '');
 
   const hasPostAuctionPrice = Boolean(
     rawPostAuctionPrice !== undefined &&
@@ -347,9 +341,6 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
       openShareModal(property);
     }
   };
-
-  // Documents from API
-  const propertyDocs: PropertyDocument[] = property.documents || [];
 
   // Primary YouTube video URL (for click-to-redirect to YouTube)
   const primaryVideo = property.videos && property.videos.length > 0 ? property.videos[0] : null;
@@ -424,25 +415,15 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
             {/* Left 8 cols: Property Identity & Dynamic Badges */}
             <div className="lg:col-span-8 space-y-4">
               <div className="flex flex-wrap items-center gap-2.5">
+                {referenceId && (
+                  <span className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-[#142533] text-xs font-mono font-bold shadow-2xs">
+                    Ref ID: {referenceId}
+                  </span>
+                )}
                 {bankName && (
-                  <span
-                    className={`rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-bold flex items-center gap-2.5 shadow-2xs ${
-                      bankLogoUrl ? 'p-0 pr-3.5 overflow-hidden' : 'px-3.5 py-1.5'
-                    }`}
-                  >
-                    {bankLogoUrl ? (
-                      <span className="h-9 sm:h-10 w-16 sm:w-20 p-0 bg-white border-r border-[#EAE3D2] flex items-center justify-center shrink-0 overflow-hidden">
-                        <img
-                          src={bankLogoUrl}
-                          alt={`${bankName} Logo`}
-                          onError={() => setBankLogoFailed(true)}
-                          className="w-full h-full object-contain"
-                        />
-                      </span>
-                    ) : (
-                      <Landmark className="w-4 h-4 text-[#D89B30] shrink-0" />
-                    )}
-                    <span className="py-1.5">Bank: <strong className="font-extrabold text-[#142533]">{bankName}</strong></span>
+                  <span className="rounded-xl bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-xs font-bold flex items-center gap-2 px-3.5 py-1.5 shadow-2xs">
+                    <Landmark className="w-4 h-4 text-[#D89B30] shrink-0" />
+                    <span>Bank: <strong className="font-extrabold text-[#142533]">{bankName}</strong></span>
                   </span>
                 )}
                 {formattedAuctionDate && (
@@ -807,22 +788,8 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                 ) : null}
 
                 {bankName && (
-                  <div
-                    className={`rounded-2xl bg-[#FAF8F5] border border-[#E8E2D5] col-span-2 sm:col-span-1 flex items-center gap-3 min-w-0 ${
-                      bankLogoUrl ? 'p-0 pr-4 overflow-hidden' : 'p-4'
-                    }`}
-                  >
-                    {bankLogoUrl && (
-                      <div className="h-full min-h-[60px] w-20 sm:w-24 p-0 bg-white border-r border-[#E8E2D5] flex items-center justify-center shrink-0 overflow-hidden">
-                        <img
-                          src={bankLogoUrl}
-                          alt={`${bankName} Logo`}
-                          onError={() => setBankLogoFailed(true)}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                    )}
-                    <div className={`min-w-0 flex-1 ${bankLogoUrl ? 'py-3' : ''}`}>
+                  <div className="rounded-2xl bg-[#FAF8F5] border border-[#E8E2D5] col-span-2 sm:col-span-1 flex items-center gap-3 min-w-0 p-4">
+                    <div className="min-w-0 flex-1">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block font-mono">
                         Bank Name
                       </span>
@@ -840,22 +807,18 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                   Asset &amp; Statutory Parameters
                 </div>
                 <div className="divide-y divide-[#E8E2D5]">
+                  {referenceId && (
+                    <div className="grid grid-cols-3 sm:grid-cols-4 px-4 py-2.5 bg-white">
+                      <span className="text-slate-500 font-mono">Reference ID</span>
+                      <span className="col-span-2 sm:col-span-3 font-mono font-bold text-[#142533]">
+                        {referenceId}
+                      </span>
+                    </div>
+                  )}
                   {bankName && (
                     <div className="grid grid-cols-3 sm:grid-cols-4 px-4 py-2.5 bg-slate-50 items-center gap-2">
                       <span className="text-slate-500 font-mono">Bank Name</span>
-                      <div className="col-span-2 sm:col-span-3 flex flex-wrap items-center gap-2.5 min-w-0">
-                        {bankLogoUrl && (
-                          <span className="h-10 w-18 sm:h-11 sm:w-22 p-0 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden shadow-2xs">
-                            <img
-                              src={bankLogoUrl}
-                              alt={`${bankName} Logo`}
-                              onError={() => setBankLogoFailed(true)}
-                              className="w-full h-full object-contain"
-                            />
-                          </span>
-                        )}
-                        <span className="font-mono font-bold text-[#142533]">{bankName}</span>
-                      </div>
+                      <span className="col-span-2 sm:col-span-3 font-mono font-bold text-[#142533]">{bankName}</span>
                     </div>
                   )}
                   {formattedAuctionDate && (
@@ -943,55 +906,6 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                 </div>
               )}
             </div>
-
-            {/* Official Uploaded Documents (Only if actually uploaded to API) */}
-            {propertyDocs.length > 0 && (
-              <div className="bg-white rounded-3xl border border-[#E2DDD2] p-6 sm:p-8 space-y-4 shadow-xs">
-                <div className="flex items-center justify-between border-b border-[#F1EFEA] pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <FileText className="w-5 h-5 text-[#D89B30]" />
-                    <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#142533]">
-                      Official Notice Documents ({propertyDocs.length})
-                    </h3>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {propertyDocs.map((doc, idx) => (
-                    <div
-                      key={doc.id || idx}
-                      className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#E8E2D5] flex flex-col justify-between space-y-3"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 rounded-xl bg-white border border-[#E2DDD2] text-[#9A6007] shrink-0">
-                          <FileText className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="font-bold text-slate-900 text-sm break-all">{doc.document_name}</p>
-                          <span className="uppercase text-[10px] font-semibold text-slate-500 font-mono">
-                            {doc.document_type || 'PDF'}
-                          </span>
-                        </div>
-                      </div>
-
-                      {doc.url && (
-                        <div className="pt-2 border-t border-slate-200/60">
-                          <a
-                            href={doc.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#D89B30] hover:text-[#9A6007] transition-colors"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Download Official Notice</span>
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Right Column (4 cols): Sticky Bidding Desk & Direct Advisory Desk */}
@@ -1184,11 +1098,10 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
                 const relDiscount = relHasMarketEst ? calculateDiscount(rel.reservePrice, relMarketEst) : 0;
                 const relImage = rel.images && rel.images.length > 0 ? rel.images[0] : getPropertyFallbackImage(rel.propertyType);
                 const relBankInfo = resolveMatchedBank(rel, banks);
-                const relBankKey = String(rel.id);
-                const relBankLogoUrl =
-                  relBankInfo.logoUrl && !failedRelatedBankLogos[relBankKey]
-                    ? relBankInfo.logoUrl
-                    : null;
+                const relRefId =
+                  (rel.propertyReferenceNo && rel.propertyReferenceNo.trim()) ||
+                  (rel.auctionReferenceNo && rel.auctionReferenceNo.trim()) ||
+                  (rel.id ? String(rel.id) : '');
                 return (
                   <div
                     key={rel.id}
@@ -1215,43 +1128,26 @@ export const PropertyDetailPage: React.FC<PropertyDetailPageProps> = ({
 
                     <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                       <div className="space-y-1.5">
-                        {relDiscount > 0 && (
-                          <div>
-                            <span className="px-2 py-0.5 rounded bg-[#D89B30] text-[#142533] font-bold text-[10px]">
-                              Save ~{relDiscount}%
-                            </span>
+                        {(relRefId || relDiscount > 0) && (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {relRefId && (
+                              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 font-mono font-bold text-[10px]">
+                                Ref ID: {relRefId}
+                              </span>
+                            )}
+                            {relDiscount > 0 && (
+                              <span className="px-2 py-0.5 rounded bg-[#D89B30] text-[#142533] font-bold text-[10px]">
+                                Save ~{relDiscount}%
+                              </span>
+                            )}
                           </div>
                         )}
-                        {(relBankInfo.displayName || relBankLogoUrl) && (
-                          <div
-                            className={`flex items-center gap-2 rounded-lg bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-[11px] font-semibold w-fit max-w-full ${
-                              relBankLogoUrl ? 'p-0 pr-2.5 overflow-hidden' : 'px-2.5 py-1'
-                            }`}
-                          >
-                            {relBankLogoUrl ? (
-                              <span className="h-8 w-14 sm:h-9 sm:w-16 p-0 bg-white border-r border-[#EAE3D2] flex items-center justify-center shrink-0 overflow-hidden">
-                                <img
-                                  src={relBankLogoUrl}
-                                  alt={`${relBankInfo.displayName || 'Bank'} logo`}
-                                  onError={() =>
-                                    setFailedRelatedBankLogos((prev) => ({
-                                      ...prev,
-                                      [relBankKey]: true,
-                                    }))
-                                  }
-                                  className="w-full h-full object-contain"
-                                  loading="lazy"
-                                  decoding="async"
-                                />
-                              </span>
-                            ) : (
-                              <Landmark className="w-4 h-4 text-[#D89B30] shrink-0" />
-                            )}
-                            {relBankInfo.displayName && (
-                              <span className="truncate font-bold text-[#142533] py-1">
-                                {relBankInfo.displayName}
-                              </span>
-                            )}
+                        {relBankInfo.displayName && (
+                          <div className="flex items-center gap-2 rounded-lg bg-[#FAF8F5] border border-[#EAE3D2] text-[#142533] text-[11px] font-semibold w-fit max-w-full px-2.5 py-1">
+                            <Landmark className="w-3.5 h-3.5 text-[#D89B30] shrink-0" />
+                            <span className="truncate font-bold text-[#142533]">
+                              {relBankInfo.displayName}
+                            </span>
                           </div>
                         )}
                         <h4 className="font-serif font-bold text-sm text-[#142533] group-hover:text-[#9A6007] transition-colors line-clamp-2">

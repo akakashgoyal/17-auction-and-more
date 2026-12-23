@@ -22,8 +22,6 @@ import {
   ArrowRight,
   MapPin,
   Landmark,
-  FileText,
-  Download,
   ExternalLink,
   Home,
   ChevronRight,
@@ -54,14 +52,6 @@ export interface AuthorityPropertyDetailPageProps {
   onSelectAuthority: (authorityId: number) => void;
   onSelectProperty?: (property: AuthorityProperty) => void;
   onNavigate: (page: PageRoute, customUrl?: string) => void;
-}
-
-function formatDocumentType(docType?: string | null): string {
-  if (!docType || !docType.trim()) return '';
-  return docType
-    .trim()
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPageProps> = ({
@@ -274,8 +264,14 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
         auth.description)
   );
 
+  const referenceId =
+    (property.reference_no && property.reference_no.trim()) ||
+    (property.property_code && property.property_code.trim()) ||
+    (property.id ? `AUTH-${property.id}` : '');
+
   // B. Property Information
   const propertyInfoRows: { label: string; value: string }[] = [
+    referenceId ? { label: 'Reference ID', value: referenceId } : null,
     property.title ? { label: 'Property Title', value: property.title } : null,
     property.listing_source ? { label: 'Listing Source', value: property.listing_source } : null,
     property.scheme_name ? { label: 'Scheme Name', value: property.scheme_name } : null,
@@ -426,6 +422,11 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
             <div className="space-y-3 max-w-4xl">
               {/* Unboxed Metadata Line */}
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 font-medium">
+                {referenceId && (
+                  <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[#142533] font-mono font-bold text-[11px]">
+                    Ref ID: {referenceId}
+                  </span>
+                )}
                 {auth?.name && (
                   <button
                     type="button"
@@ -816,59 +817,6 @@ export const AuthorityPropertyDetailPage: React.FC<AuthorityPropertyDetailPagePr
                   </section>
                 )}
               </div>
-            )}
-
-            {/* H. Documents (Strictly public documents returned by backend) */}
-            {property.documents.length > 0 && (
-              <section className="bg-white rounded-3xl border border-[#E2DDD2] p-6 sm:p-8 space-y-5 shadow-2xs">
-                <div className="border-b border-[#F1EFEA] pb-3.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <FileText className="w-5 h-5 text-[#D89B30] shrink-0" />
-                    <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#142533]">
-                      Documents ({property.documents.length})
-                    </h2>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {property.documents.map((doc) => {
-                    const formattedType = formatDocumentType(doc.document_type);
-                    return (
-                      <div
-                        key={doc.id}
-                        className="p-4 rounded-2xl bg-[#FAF8F5] border border-[#EAE3D2] flex flex-col justify-between gap-4"
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-white border border-[#E2DDD2] text-[#9A6007] flex items-center justify-center shrink-0">
-                            <FileText className="w-5 h-5" />
-                          </div>
-                          <div className="min-w-0">
-                            <h3 className="text-sm font-bold text-[#142533] break-words">
-                              {doc.title}
-                            </h3>
-                            {formattedType && (
-                              <span className="text-[11px] font-mono text-slate-500 block mt-0.5">
-                                Type: {formattedType}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <a
-                          href={doc.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          className="w-full py-2.5 px-4 rounded-xl bg-[#142533] hover:bg-[#203545] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
-                        >
-                          <Download className="w-3.5 h-3.5 text-[#D89B30]" />
-                          <span>Download Document</span>
-                        </a>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
             )}
 
             {/* I. Amenities */}
